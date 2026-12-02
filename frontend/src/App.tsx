@@ -3,7 +3,7 @@ import { RequireRole, RequireSession } from './auth/guards';
 import { homeFor } from './auth/home';
 import { useSession } from './auth/SessionContext';
 import { AppShell } from './components/AppShell';
-import { AdminHomePage } from './pages/admin/AdminHomePage';
+import { ApartmentsPage } from './pages/admin/ApartmentsPage';
 import { ChangePasswordPage } from './pages/auth/ChangePasswordPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { LookupPage } from './pages/operator/LookupPage';
@@ -25,7 +25,7 @@ export default function App() {
 
       <Route element={<RequireSession><PropertyProvider><AppShell /></PropertyProvider></RequireSession>}>
         <Route path="/lookup" element={<RequireRole roles={['SUPER_ADMIN', 'PROPERTY_ADMIN', 'TOWING_OPERATOR']}><LookupPage /></RequireRole>} />
-        <Route path="/admin" element={<RequireRole roles={['SUPER_ADMIN', 'PROPERTY_ADMIN']}><AdminHomePage /></RequireRole>} />
+        <Route path="/admin/apartments" element={<RequireRole roles={['SUPER_ADMIN', 'PROPERTY_ADMIN']}><ApartmentsPage /></RequireRole>} />
         <Route path="/me" element={<RequireRole roles={['RESIDENT']}><ResidentHomePage /></RequireRole>} />
       </Route>
 
