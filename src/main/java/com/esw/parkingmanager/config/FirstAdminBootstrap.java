@@ -12,6 +12,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import com.esw.parkingmanager.security.PasswordPolicy;
 
 @Component
 @Order(1)
@@ -49,8 +50,8 @@ public class FirstAdminBootstrap implements ApplicationRunner {
         }
 
         // Stop the app rather than create the master account with a weak password
-        if (password.length() < MIN_PASSWORD_LENGTH) {
-            throw new IllegalStateException("FIRST_ADMIN_PASSWORD must be at least " + MIN_PASSWORD_LENGTH + " characters");
+        if (password.length() < PasswordPolicy.MIN_LENGTH) {
+            throw new IllegalStateException("FIRST_ADMIN_PASSWORD must be at least " + PasswordPolicy.MIN_LENGTH + " characters");
         }
 
         AppUser admin = new AppUser();

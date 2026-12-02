@@ -35,8 +35,16 @@ class RequestValidationTest {
     }
 
     @Test
-    void missingVehicleYearIsRejected() {
-        assertThat(invalidFields(validator.validate(vehicle("Toyota", null)))).containsExactly("year");
+    void vehicleWithOnlyPlateAndMakeIsValid() {
+        // Legacy cars have plate + make only (status.md, E1)
+        assertThat(validator.validate(new VehicleRequest("ABC123", "Toyota", null, null, null))).isEmpty();
+    }
+
+    @Test
+    void emptyOptionalFieldsAreStoredAsNull() {
+        Vehicle vehicle = new VehicleRequest("ABC123", "Toyota", "  ", null, "").toEntity();
+        assertThat(vehicle.getModel()).isNull();
+        assertThat(vehicle.getColor()).isNull();
     }
 
     @Test

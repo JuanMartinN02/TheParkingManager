@@ -6,7 +6,7 @@ import org.springframework.web.server.ResponseStatusException;
 // One password rule for every place a password is set
 public final class PasswordPolicy {
 
-    public static final int MIN_LENGTH = 12;
+    public static final int MIN_LENGTH = 8;
 
     private PasswordPolicy() {
     }
