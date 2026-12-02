@@ -105,6 +105,22 @@ public class DevDataSeeder implements ApplicationRunner {
         vehicleService.create(wp, apt304.getId(), new VehicleRequest("JDX 5521", "Nissan", "Sentra", 2020, "Blue").toEntity());
         authorizationService.create(wp, apt304.getId(), new CreateAuthorizationRequest(null, today));
 
+        // ---------- Westpark extras for the admin apartments screen ----------
+        // Natural sort check: the list must read 2B, 12, 301 ... 1001, not 1001, 12, 2B, 301
+        apartmentService.create(wp, new ApartmentRequest("12", 1, 1).toEntity());
+        apartmentService.create(wp, new ApartmentRequest("1001", 1, 1).toEntity());
+
+        // 2B: a car like the ones moved from the old app (plate + make only) and nothing active, so it gets flagged
+        Apartment apt2B = apartmentService.create(wp, new ApartmentRequest("2B", 1, 1).toEntity());
+        vehicleService.create(wp, apt2B.getId(), new VehicleRequest("LGX 412", "Lexus", null, null, null).toEntity());
+
+        // 303: had a car, spot B2 and a resident, then moved out. Car and spot are gone, the resident is deactivated
+        Apartment apt303 = apartmentService.create(wp, new ApartmentRequest("303", 2, 1).toEntity());
+        vehicleService.create(wp, apt303.getId(), new VehicleRequest("MVT-3030", "Kia", "Soul", 2016, "Green").toEntity());
+        authorizationService.create(wp, apt303.getId(), new CreateAuthorizationRequest(spotId(spots, "B2"), null));
+        createUser(superAdmin, "resident303@westpark.test", Role.RESIDENT, wp, apt303.getId(), false);
+        apartmentService.moveOut(wp, apt303.getId());
+
         // ---------- Bayou Lofts: proves a plate only counts in its own property ----------
         Property bayou = propertyRepository.save(new PropertyRequest("Bayou Lofts", 10, 20, 12, null).toEntity());
         Apartment apt1A = apartmentService.create(bayou.getId(), new ApartmentRequest("1A", 2, 2).toEntity());

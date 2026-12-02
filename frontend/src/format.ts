@@ -14,3 +14,10 @@ export function formatTime(isoDateTime: string): string {
   return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: APP_TIME_ZONE })
     .format(new Date(isoDateTime));
 }
+
+type CarParts = { year?: number; make?: string; model?: string };
+
+// "2019 Toyota Corolla", skipping what wasn't recorded (cars from the old app may only have the make)
+export function describeCar(car: CarParts): string {
+  return [car.year, car.make, car.model].filter(Boolean).join(' ');
+}
