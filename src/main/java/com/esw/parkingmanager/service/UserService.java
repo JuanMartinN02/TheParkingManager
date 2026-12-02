@@ -181,6 +181,13 @@ public class UserService {
         }
     }
 
+    public List<AppUser> listResidents(UUID propertyId, UUID apartmentId) {
+        // gives 404 if the apartment isn't in this property
+        apartmentService.getOne(propertyId, apartmentId);
+
+        return userRepository.findByApartmentId(apartmentId);
+    }
+
     private AppUser findUser(UUID userId) {
         return userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));

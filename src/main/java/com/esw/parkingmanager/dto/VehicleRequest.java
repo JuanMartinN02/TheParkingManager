@@ -5,10 +5,10 @@ import jakarta.validation.constraints.*;
 
 public record VehicleRequest(@NotBlank String plate,
                              @NotBlank String make,
-                             @NotBlank String model,
-                             // Catches typos like 20219 or 219
-                             @NotNull @Min(1900) @Max(2300) Integer year,
-                             @NotBlank String color) {
+                             String model,
+                             // Optional, but still catches typos like 20219 or 219 when it's filled in
+                             @Min(1900) @Max(2300) Integer year,
+                             String color) {
 
     /* toEntity() only copies the allowed fields.
     The entity it builds has no property, no apartment and the default status.
@@ -17,9 +17,14 @@ public record VehicleRequest(@NotBlank String plate,
         Vehicle vehicle = new Vehicle();
         vehicle.setPlate(plate);
         vehicle.setMake(make);
-        vehicle.setModel(model);
+        vehicle.setModel(blankToNull(model));
         vehicle.setYear(year);
-        vehicle.setColor(color);
+        vehicle.setColor(blankToNull(color));
         return vehicle;
+    }
+
+    // An empty form field arrives as "", stored as null so "not recorded" has only one meaning
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 }

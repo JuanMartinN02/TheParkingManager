@@ -12,6 +12,8 @@ export const tokens = {
   blueHover: '#2A47F0',
   focus: '#9DB0FF',
   ok: '#1E8A4A',
+  // Green for text on the night background: ok itself is too dark to read there (about 3:1)
+  okText: '#6FD39A',
   hazard: '#F2A900',
   onHazard: '#1B1A1B',
   stop: '#E0000A',

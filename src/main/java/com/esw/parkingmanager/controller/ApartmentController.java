@@ -14,16 +14,20 @@ import java.util.List;
 import java.util.UUID;
 
 import static com.esw.parkingmanager.security.RoleGroups.*;
+import com.esw.parkingmanager.dto.UserResponse;
+import com.esw.parkingmanager.service.UserService;
 
 @RestController
 @RequestMapping("/properties/{propertyId}/apartments")
 public class ApartmentController {
 
     private final ApartmentService apartmentService;
+    private final UserService userService;
     private final AccessGuard access;
 
-    public ApartmentController(ApartmentService apartmentService, AccessGuard access) {
+    public ApartmentController(ApartmentService apartmentService, UserService userService, AccessGuard access) {
         this.apartmentService = apartmentService;
+        this.userService = userService;
         this.access = access;
     }
 
@@ -73,5 +77,13 @@ public class ApartmentController {
     public List<ApartmentOverview> overview(@PathVariable UUID propertyId) {
         access.checkProperty(propertyId, STAFF);
         return apartmentService.overview(propertyId);
+    }
+
+    @GetMapping("/{apartmentId}/residents")
+    public List<UserResponse> residents(@PathVariable UUID propertyId, @PathVariable UUID apartmentId) {
+        access.checkApartment(propertyId, apartmentId, ADMINS);
+        return userService.listResidents(propertyId, apartmentId).stream()
+                .map(UserResponse::from)
+                .toList();
     }
 }

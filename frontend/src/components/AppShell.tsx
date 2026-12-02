@@ -1,22 +1,38 @@
 import { useState } from 'react';
 import { AppBar, Box, Button, ButtonBase, Menu, MenuItem, Toolbar, Typography } from '@mui/material';
-import { Outlet } from 'react-router-dom';
+import { NavLink, Outlet } from 'react-router-dom';
 import { useProperty } from '../auth/PropertyContext';
 import { useSession } from '../auth/SessionContext';
-import { fonts } from '../theme/theme';
+import { fonts, tokens } from '../theme/theme';
 import { ChevronDownIcon } from './icons';
 import { LogoBadge } from './LogoBadge';
 
 const placeNameStyle = { fontFamily: fonts.display, fontWeight: 600, fontSize: 19, lineHeight: 1.1 };
 
+// A link shows up only once its screen exists. Operators and residents have one screen each, so no links
+const ADMIN_LINKS = [
+  { to: '/admin/apartments', label: 'Apartments' },
+  { to: '/lookup', label: 'Plate check' },
+];
+
+// NavLink adds the "active" class on the current page
+const navLinkStyle = {
+  color: '#FFFFFF', fontFamily: fonts.body, fontWeight: 500, fontSize: 16, px: 1.5, py: 0.75, opacity: 0.82,
+  '&.active': { bgcolor: tokens.blueHover, opacity: 1 },
+};
+
 // The blue bar on every signed-in screen. Pages render where <Outlet /> is
 export function AppShell() {
-  const { signOut } = useSession();
+  const { me, signOut } = useSession();
   const { properties, property, selectProperty } = useProperty();
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
 
   // Only people who work on several properties get a picker
   const canPick = properties.length > 1;
+  const links = me?.role === 'SUPER_ADMIN' || me?.role === 'PROPERTY_ADMIN' ? ADMIN_LINKS : [];
+  const nav = links.map((link) => (
+    <Button key={link.to} component={NavLink} to={link.to} sx={navLinkStyle}>{link.label}</Button>
+  ));
 
   return (
     <>
@@ -34,10 +50,15 @@ export function AppShell() {
               <Typography noWrap sx={placeNameStyle}>{property?.name ?? 'ESW Parking Management'}</Typography>
             )}
           </Box>
+          {/* Desktop: links in the bar. Phone: there's no room, so they get their own row below */}
+          {nav.length > 0 && <Box component="nav" aria-label="Main" sx={{ ml: 3.5, gap: 0.5, display: { xs: 'none', md: 'flex' } }}>{nav}</Box>}
           <Button color="inherit" onClick={() => void signOut()} sx={{ ml: 'auto', flex: 'none' }}>
             Sign out
           </Button>
         </Toolbar>
+        {nav.length > 0 && (
+          <Box component="nav" aria-label="Main" sx={{ display: { xs: 'flex', md: 'none' }, gap: 0.5, px: 1.5, pb: 1 }}>{nav}</Box>
+        )}
       </AppBar>
 
       <Menu anchorEl={menuAnchor} open={menuAnchor !== null} onClose={() => setMenuAnchor(null)}>

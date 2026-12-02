@@ -1,6 +1,6 @@
 import { Box, Stack, Typography } from '@mui/material';
 import type { SpotLookup } from '../../api/lookup';
-import { formatDate, formatTime } from '../../format';
+import { describeCar, formatDate, formatTime } from '../../format';
 import { fonts } from '../../theme/theme';
 import { plateStyle } from './PlateResult';
 
@@ -31,7 +31,7 @@ export function SpotResult({ result }: { result: SpotLookup }) {
             <Box key={vehicle.plate} sx={{ bgcolor: 'background.paper', borderRadius: 1, px: 1.5, py: 1.25 }}>
               <Typography sx={plateStyle}>{vehicle.plate}</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                {vehicle.year} {vehicle.make} {vehicle.model}, {vehicle.color?.toLowerCase()}
+                {describeCar(vehicle)}{vehicle.color && `, ${vehicle.color.toLowerCase()}`}
               </Typography>
             </Box>
           ))}

@@ -18,13 +18,10 @@ public class Vehicle {
     @Column(nullable = false)
     private String make;
 
-    @Column(nullable = false)
     private String model;
 
-    @Column(nullable = false)
     private Integer year;
 
-    @Column(nullable = false)
     private String color;
 
     @ManyToOne

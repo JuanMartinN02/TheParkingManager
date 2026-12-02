@@ -1,19 +1,15 @@
 import { Box, Stack, Typography } from '@mui/material';
-import type { PlateLookup, VehicleSummary } from '../../api/lookup';
 import { FactList } from '../../components/FactList';
 import { FormError } from '../../components/FormError';
 import { VerdictBanner } from '../../components/VerdictBanner';
 import { formatDate, formatTime } from '../../format';
 import { fonts } from '../../theme/theme';
+import { describeCar } from '../../format';
 
 // Placeholder wording until ESW says what drivers must do here (status.md, ESW question 19)
 const NO_PERMIT_ACTION = ' ';
 
 export const plateStyle = { fontFamily: fonts.display, fontWeight: 700, fontSize: 30, lineHeight: 1, letterSpacing: '0.05em' };
-
-function describeCar(vehicle: VehicleSummary): string {
-  return `${vehicle.year ?? ''} ${vehicle.make ?? ''} ${vehicle.model ?? ''}`.trim();
-}
 
 export function PlateResult({ result, propertyName }: { result: PlateLookup; propertyName: string }) {
   const { status, plate, unitNumber, vehicle } = result;
@@ -25,7 +21,7 @@ export function PlateResult({ result, propertyName }: { result: PlateLookup; pro
   }
 
   const carFacts: [string, string][] = vehicle
-    ? [['Car', describeCar(vehicle)], ['Color', vehicle.color ?? ''], ['Unit', unitNumber ?? '']]
+    ? [['Car', describeCar(vehicle)], ['Color', vehicle.color ?? 'Not recorded'], ['Unit', unitNumber ?? '']]
     : [];
 
   return (
@@ -36,7 +32,7 @@ export function PlateResult({ result, propertyName }: { result: PlateLookup; pro
           <VerdictBanner verdict="authorized" message={`Resident car from unit ${unitNumber}. Leave it.`} />
         )}
         {status === 'RESIDENT_REGISTERED' && (
-          <VerdictBanner verdict="noPermit" message={`Resident car from unit ${unitNumber}. ${NO_PERMIT_ACTION}`} />
+          <VerdictBanner verdict="noPermit" message={`Resident car from unit ${unitNumber}. No active permit or reserved spot.`} />
         )}
         {status === 'UNKNOWN' && (
           <VerdictBanner verdict="notRegistered" message={`No resident at ${propertyName} has this plate.`} />

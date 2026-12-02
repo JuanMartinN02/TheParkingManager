@@ -19,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.util.List;
 
 import static com.esw.parkingmanager.model.Role.*;
 import static org.assertj.core.api.Assertions.*;
@@ -209,6 +210,27 @@ class UserServiceTest {
 
         assertStatus(() -> service.activate(admin, resident.getId()), HttpStatus.CONFLICT);
         assertThat(resident.isActive()).isFalse();
+    }
+
+    // ---------- Listing an apartment's residents ----------
+
+    @Test
+    void listResidentsReturnsTheApartmentsAccounts() {
+        AppUser resident = user(RESIDENT, PROPERTY_A);
+        when(apartmentService.getOne(PROPERTY_A, APARTMENT_301)).thenReturn(apartment(APARTMENT_301, PROPERTY_A));
+        when(userRepository.findByApartmentId(APARTMENT_301)).thenReturn(List.of(resident));
+
+        assertThat(service.listResidents(PROPERTY_A, APARTMENT_301)).containsExactly(resident);
+    }
+
+    @Test
+    void listResidentsOfApartmentInAnotherPropertyIs404AndLoadsNobody() {
+        // getOne is what proves the apartment belongs to the property in the URL
+        when(apartmentService.getOne(PROPERTY_B, APARTMENT_301))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Apartment not found"));
+
+        assertStatus(() -> service.listResidents(PROPERTY_B, APARTMENT_301), HttpStatus.NOT_FOUND);
+        verify(userRepository, never()).findByApartmentId(any());
     }
 
     // ---------- Helpers ----------

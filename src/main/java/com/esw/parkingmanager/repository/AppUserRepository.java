@@ -24,4 +24,7 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
 
     // For move-out / move-in
     List<AppUser> findByApartmentIdAndActiveTrue(UUID apartmentId);
+
+    // Only residents have an apartment, so this lists an apartment's residents, deactivated ones included
+    List<AppUser> findByApartmentId(UUID apartmentId);
 }
