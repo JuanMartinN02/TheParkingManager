@@ -24,6 +24,9 @@ export function PlateResult({ result, propertyName }: { result: PlateLookup; pro
     ? [['Car', describeCar(vehicle)], ['Color', vehicle.color ?? 'Not recorded'], ['Unit', unitNumber ?? '']]
     : [];
 
+  // Only properties with stickers use notes, so no row at all when there's nothing to show
+  if (vehicle?.notes) carFacts.push(['Notes', vehicle.notes]);
+
   return (
     <>
       {/* Negative margin lets the band reach both edges of the screen, past the page padding */}
