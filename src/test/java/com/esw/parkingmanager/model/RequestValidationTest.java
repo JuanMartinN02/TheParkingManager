@@ -37,14 +37,21 @@ class RequestValidationTest {
     @Test
     void vehicleWithOnlyPlateAndMakeIsValid() {
         // Legacy cars have plate + make only (status.md, E1)
-        assertThat(validator.validate(new VehicleRequest("ABC123", "Toyota", null, null, null))).isEmpty();
+        assertThat(validator.validate(new VehicleRequest("ABC123", "Toyota", null, null, null, null))).isEmpty();
     }
 
     @Test
     void emptyOptionalFieldsAreStoredAsNull() {
-        Vehicle vehicle = new VehicleRequest("ABC123", "Toyota", "  ", null, "").toEntity();
+        Vehicle vehicle = new VehicleRequest("ABC123", "Toyota", "  ", null, "", " ").toEntity();
         assertThat(vehicle.getModel()).isNull();
         assertThat(vehicle.getColor()).isNull();
+        assertThat(vehicle.getNotes()).isNull();
+    }
+
+    @Test
+    void notesLongerThan200CharactersAreRejected() {
+        VehicleRequest request = new VehicleRequest("ABC123", "Toyota", null, null, null, "x".repeat(201));
+        assertThat(invalidFields(validator.validate(request))).containsExactly("notes");
     }
 
     @Test
@@ -75,7 +82,7 @@ class RequestValidationTest {
 
     // Records can't be changed after creation, so each test builds the one it needs
     private VehicleRequest vehicle(String make, Integer year) {
-        return new VehicleRequest("ABC123", make, "Corolla", year, "White");
+        return new VehicleRequest("ABC123", make, "Corolla", year, "White", null);
     }
 
     private <T> Set<String> invalidFields(Set<ConstraintViolation<T>> violations) {

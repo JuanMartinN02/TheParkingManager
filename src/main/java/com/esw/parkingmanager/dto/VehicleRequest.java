@@ -8,7 +8,7 @@ public record VehicleRequest(@NotBlank String plate,
                              String model,
                              // Optional, but still catches typos like 20219 or 219 when it's filled in
                              @Min(1900) @Max(2300) Integer year,
-                             String color) {
+                             String color, @Size(max = 200) String notes) {
 
     /* toEntity() only copies the allowed fields.
     The entity it builds has no property, no apartment and the default status.
@@ -20,6 +20,7 @@ public record VehicleRequest(@NotBlank String plate,
         vehicle.setModel(blankToNull(model));
         vehicle.setYear(year);
         vehicle.setColor(blankToNull(color));
+        vehicle.setNotes(blankToNull(notes));
         return vehicle;
     }
 

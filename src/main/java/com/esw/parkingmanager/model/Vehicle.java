@@ -24,6 +24,9 @@ public class Vehicle {
 
     private String color;
 
+    // Free text, e.g. the type and number of the property sticker on the car
+    private String notes;
+
     @ManyToOne
     @JoinColumn(name = "apartment_id", nullable = false)
     private Apartment apartment;
@@ -86,6 +89,13 @@ public class Vehicle {
     }
     public void setProperty(Property property) {
         this.property = property;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+    public void setNotes(String notes) {
+        this.notes = notes;
     }
 
 }

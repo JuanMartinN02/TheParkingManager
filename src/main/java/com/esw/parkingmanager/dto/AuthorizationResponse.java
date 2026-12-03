@@ -7,13 +7,16 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 // spotId and spotLabel are null for a permit
-public record AuthorizationResponse(UUID id, UUID apartmentId, UUID spotId, String spotLabel, LocalDate validUntil) {
+// active is decided here, with the server's Houston date, so the browser never compares dates itself
+public record AuthorizationResponse(UUID id, UUID apartmentId, UUID spotId, String spotLabel, LocalDate validUntil,
+                                    boolean active) {
 
-    public static AuthorizationResponse from(ParkingAuthorization authorization) {
+    public static AuthorizationResponse from(ParkingAuthorization authorization, LocalDate today) {
         ParkingSpot spot = authorization.getSpot();
         return new AuthorizationResponse(authorization.getId(), authorization.getApartment().getId(),
                 spot == null ? null : spot.getId(),
                 spot == null ? null : spot.getLabel(),
-                authorization.getValidUntil());
+                authorization.getValidUntil(),
+                authorization.isActiveOn(today));
     }
 }
