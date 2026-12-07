@@ -6,17 +6,17 @@ import type { SpotOverview } from '../../api/spots';
 // Filter values match the flags, so "Without a permit" is simply flag === 'noPermit'
 export type ApartmentFilter = 'all' | Flag;
 
-// numeric: true compares digit runs as numbers: 2B, 12, 301, 1001 instead of 1001, 12, 2B, 301
-const unitOrder = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+// numeric: true compares digit runs as numbers: 2B, 12, 301, 1001 instead of 1001, 12, 2B, 301. Spots use it too
+export const naturalOrder = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
 export function sortByUnit(rows: ApartmentOverview[]): ApartmentOverview[] {
-  return [...rows].sort((a, b) => unitOrder.compare(a.unitNumber ?? '', b.unitNumber ?? ''));
+  return [...rows].sort((a, b) => naturalOrder.compare(a.unitNumber ?? '', b.unitNumber ?? ''));
 }
 
 // Spot labels sort the same way: B7 before B12
 export function freeSpotsSorted(spots: SpotOverview[]): SpotOverview[] {
   // No apartment = nobody holds it today
-  return spots.filter((spot) => !spot.apartmentId).sort((a, b) => unitOrder.compare(a.label ?? '', b.label ?? ''));
+  return spots.filter((spot) => !spot.apartmentId).sort((a, b) => naturalOrder.compare(a.label ?? '', b.label ?? ''));
 }
 
 export function flagFor(row: ApartmentOverview): Flag {

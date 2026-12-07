@@ -12,6 +12,7 @@ const placeNameStyle = { fontFamily: fonts.display, fontWeight: 600, fontSize: 1
 // A link shows up only once its screen exists. Operators and residents have one screen each, so no links
 const ADMIN_LINKS = [
   { to: '/admin/apartments', label: 'Apartments' },
+  { to: '/admin/spots', label: 'Spots' },
   { to: '/lookup', label: 'Plate check' },
 ];
 
