@@ -1,6 +1,7 @@
 package com.esw.parkingmanager.controller;
 
 import com.esw.parkingmanager.dto.BulkSpotRequest;
+import com.esw.parkingmanager.dto.SpotOverview;
 import com.esw.parkingmanager.dto.SpotRequest;
 import com.esw.parkingmanager.dto.SpotResponse;
 import com.esw.parkingmanager.security.AccessGuard;
@@ -48,6 +49,12 @@ public class ParkingSpotController {
         return parkingSpotService.list(propertyId).stream()
                 .map(SpotResponse::from)
                 .toList();
+    }
+
+    @GetMapping("/overview")
+    public List<SpotOverview> overview(@PathVariable UUID propertyId) {
+        access.checkProperty(propertyId, STAFF);
+        return parkingSpotService.overview(propertyId);
     }
 
     @GetMapping("/{spotId}")

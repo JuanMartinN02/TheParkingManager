@@ -9,6 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import com.esw.parkingmanager.dto.SpotOverview;
+import com.esw.parkingmanager.model.ParkingAuthorization;
+import java.util.stream.Collectors;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -102,6 +105,26 @@ public class ParkingSpotService {
 
     public List<ParkingSpot> list(UUID propertyId) {
         return parkingSpotRepository.findByPropertyId(propertyId);
+    }
+
+    // Each spot with who holds it today, in 2 queries however many spots there are
+    @Transactional(readOnly = true)
+    public List<SpotOverview> overview(UUID propertyId) {
+        LocalDate today = LocalDate.now(clock);
+
+        // Spot id -> its active reserved authorization. Permits have no spot, so they're skipped
+        Map<UUID, ParkingAuthorization> holders = authorizationRepository.findActiveForProperty(propertyId, today).stream()
+                .filter(authorization -> authorization.getSpot() != null)
+                .collect(Collectors.toMap(
+                        authorization -> authorization.getSpot().getId(),
+                        authorization -> authorization,
+                        // Rule 1 forbids two holders. If a race ever made one, show the spot as taken instead of failing
+                        (first, second) -> first));
+
+        // A free spot isn't in the map, so it gets null: no holder
+        return parkingSpotRepository.findByPropertyId(propertyId).stream()
+                .map(spot -> SpotOverview.from(spot, holders.get(spot.getId())))
+                .toList();
     }
 
     public ParkingSpot getOne(UUID propertyId, UUID spotId) {

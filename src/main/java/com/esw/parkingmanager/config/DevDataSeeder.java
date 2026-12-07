@@ -93,16 +93,16 @@ public class DevDataSeeder implements ApplicationRunner {
         Apartment apt304 = apartmentService.create(wp, new ApartmentRequest("304", 2, 2).toEntity());
 
         // 301: reserved spot + permit, so AUTHORIZED
-        vehicleService.create(wp, apt301.getId(), new VehicleRequest("KXM-2190", "Honda", "Civic", 2021, "Black").toEntity());
-        vehicleService.create(wp, apt301.getId(), new VehicleRequest("RBD 4407", "Ford", "Escape", 2017, "Gray").toEntity());
+        vehicleService.create(wp, apt301.getId(), new VehicleRequest("KXM-2190", "Honda", "Civic", 2021, "Black", "Sticker #W-0117").toEntity());
+        vehicleService.create(wp, apt301.getId(), new VehicleRequest("RBD 4407", "Ford", "Escape", 2017, "Gray", null).toEntity());
         authorizationService.create(wp, apt301.getId(), new CreateAuthorizationRequest(spotId(spots, "B1"), today.plusMonths(2)));
         authorizationService.create(wp, apt301.getId(), new CreateAuthorizationRequest(null, null));
 
         // 302: a car with nothing active, the dangerous case
-        vehicleService.create(wp, apt302.getId(), new VehicleRequest("LTR-8842", "Toyota", "Corolla", 2019, "White").toEntity());
+        vehicleService.create(wp, apt302.getId(), new VehicleRequest("LTR-8842", "Toyota", "Corolla", 2019, "White", null).toEntity());
 
         // 304: permit that ends today. Still AUTHORIZED, the last day counts
-        vehicleService.create(wp, apt304.getId(), new VehicleRequest("JDX 5521", "Nissan", "Sentra", 2020, "Blue").toEntity());
+        vehicleService.create(wp, apt304.getId(), new VehicleRequest("JDX 5521", "Nissan", "Sentra", 2020, "Blue", null).toEntity());
         authorizationService.create(wp, apt304.getId(), new CreateAuthorizationRequest(null, today));
 
         // ---------- Westpark extras for the admin apartments screen ----------
@@ -112,11 +112,11 @@ public class DevDataSeeder implements ApplicationRunner {
 
         // 2B: a car like the ones moved from the old app (plate + make only) and nothing active, so it gets flagged
         Apartment apt2B = apartmentService.create(wp, new ApartmentRequest("2B", 1, 1).toEntity());
-        vehicleService.create(wp, apt2B.getId(), new VehicleRequest("LGX 412", "Lexus", null, null, null).toEntity());
+        vehicleService.create(wp, apt2B.getId(), new VehicleRequest("LGX 412", "Lexus", null, null, null, null).toEntity());
 
         // 303: had a car, spot B2 and a resident, then moved out. Car and spot are gone, the resident is deactivated
         Apartment apt303 = apartmentService.create(wp, new ApartmentRequest("303", 2, 1).toEntity());
-        vehicleService.create(wp, apt303.getId(), new VehicleRequest("MVT-3030", "Kia", "Soul", 2016, "Green").toEntity());
+        vehicleService.create(wp, apt303.getId(), new VehicleRequest("MVT-3030", "Kia", "Soul", 2016, "Green", null).toEntity());
         authorizationService.create(wp, apt303.getId(), new CreateAuthorizationRequest(spotId(spots, "B2"), null));
         createUser(superAdmin, "resident303@westpark.test", Role.RESIDENT, wp, apt303.getId(), false);
         apartmentService.moveOut(wp, apt303.getId());
@@ -124,7 +124,7 @@ public class DevDataSeeder implements ApplicationRunner {
         // ---------- Bayou Lofts: proves a plate only counts in its own property ----------
         Property bayou = propertyRepository.save(new PropertyRequest("Bayou Lofts", 10, 20, 12, null).toEntity());
         Apartment apt1A = apartmentService.create(bayou.getId(), new ApartmentRequest("1A", 2, 2).toEntity());
-        vehicleService.create(bayou.getId(), apt1A.getId(), new VehicleRequest("GHT-5531", "Jeep", "Wrangler", 2018, "Red").toEntity());
+        vehicleService.create(bayou.getId(), apt1A.getId(), new VehicleRequest("GHT-5531", "Jeep", "Wrangler", 2018, "Red", null).toEntity());
         authorizationService.create(bayou.getId(), apt1A.getId(), new CreateAuthorizationRequest(null, null));
 
         // ---------- One account per role ----------
@@ -134,7 +134,7 @@ public class DevDataSeeder implements ApplicationRunner {
         // Keeps the temporary password, to test the forced change
         createUser(superAdmin, "resident302@westpark.test", Role.RESIDENT, wp, apt302.getId(), true);
 
-        log.info("Dev data created: Westpark Apartments + Bayou Lofts, 4 demo accounts (see DevDataSeeder)");
+        log.info("Dev data created: Westpark Apartments + Bayou Lofts, 5 demo accounts (see DevDataSeeder)");
     }
 
     private void createUser(AppUser creator, String email, Role role, UUID propertyId, UUID apartmentId,

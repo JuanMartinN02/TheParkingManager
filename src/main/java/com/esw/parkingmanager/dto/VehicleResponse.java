@@ -5,10 +5,10 @@ import com.esw.parkingmanager.model.Vehicle;
 import java.util.UUID;
 
 public record VehicleResponse(UUID id, UUID apartmentId, String plate, String make, String model,
-                              Integer year, String color) {
+                              Integer year, String color, String notes) {
 
     public static VehicleResponse from(Vehicle vehicle) {
         return new VehicleResponse(vehicle.getId(), vehicle.getApartment().getId(), vehicle.getPlate(),
-                vehicle.getMake(), vehicle.getModel(), vehicle.getYear(), vehicle.getColor());
+                vehicle.getMake(), vehicle.getModel(), vehicle.getYear(), vehicle.getColor(), vehicle.getNotes());
     }
 }
