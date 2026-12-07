@@ -9,6 +9,8 @@ export type Apartment = components['schemas']['ApartmentResponse'];
 export type ApartmentInput = components['schemas']['ApartmentRequest'];
 export type VehicleInput = components['schemas']['VehicleRequest'];
 export type MoveOutResult = components['schemas']['MoveOutResponse'];
+export type Authorization = components['schemas']['AuthorizationResponse'];
+export type AuthorizationInput = components['schemas']['CreateAuthorizationRequest'];
 
 const base = (propertyId: string) => `/properties/${propertyId}/apartments`;
 
@@ -46,4 +48,22 @@ export function removeVehicle(propertyId: string, apartmentId: string, vehicleId
 
 export function listResidents(propertyId: string, apartmentId: string): Promise<Resident[]> {
   return api.get<Resident[]>(`${base(propertyId)}/${apartmentId}/residents`);
+}
+
+export function listAuthorizations(propertyId: string, apartmentId: string): Promise<Authorization[]> {
+  return api.get<Authorization[]>(`${base(propertyId)}/${apartmentId}/authorizations`);
+}
+
+// No spotId = a permit. No validUntil = no expiry
+export function createAuthorization(propertyId: string, apartmentId: string, input: AuthorizationInput): Promise<Authorization> {
+  return api.post<Authorization>(`${base(propertyId)}/${apartmentId}/authorizations`, input);
+}
+
+export function renewAuthorization(propertyId: string, apartmentId: string, authorizationId: string,
+                                   validUntil: string | undefined): Promise<Authorization> {
+  return api.put<Authorization>(`${base(propertyId)}/${apartmentId}/authorizations/${authorizationId}`, { validUntil });
+}
+
+export function removeAuthorization(propertyId: string, apartmentId: string, authorizationId: string): Promise<void> {
+  return api.delete<void>(`${base(propertyId)}/${apartmentId}/authorizations/${authorizationId}`);
 }

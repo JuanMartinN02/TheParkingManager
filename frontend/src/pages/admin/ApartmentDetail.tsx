@@ -1,17 +1,18 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
 import { ApiError } from '../../api/client';
 import {
-  addVehicle, listResidents, listVehicles, moveIn, moveOut, removeVehicle, updateApartment,
-  type ApartmentOverview, type MoveOutResult, type Resident, type Vehicle,
+  addVehicle, listAuthorizations, listResidents, listVehicles, moveIn, moveOut, removeVehicle, updateApartment,
+  type ApartmentOverview, type Authorization, type MoveOutResult, type Resident, type Vehicle,
 } from '../../api/apartments';
+import { activateUser, deactivateUser } from '../../api/users';
 import { ActionDialog } from '../../components/ActionDialog';
 import { FormError } from '../../components/FormError';
 import { StatusFlag } from '../../components/StatusFlag';
 import { describeCar } from '../../format';
-import { fonts, tokens } from '../../theme/theme';
 import { ApartmentFormDialog } from './ApartmentFormDialog';
-import { describeParking, flagFor } from './apartmentRows';
+import { Card, EmptyBox, Section } from './DetailParts';
+import { ParkingSection } from './ParkingSection';
 import { VehicleFormDialog } from './VehicleFormDialog';
 
 type Props = {
@@ -26,7 +27,7 @@ type Props = {
   onBack?: () => void;
 };
 
-type Loaded = { vehicles: Vehicle[]; residents: Resident[] };
+type Loaded = { vehicles: Vehicle[]; residents: Resident[]; authorizations: Authorization[] };
 
 // Only one dialog can be open, so one state value says which (and for what)
 type OpenDialog =
@@ -34,6 +35,7 @@ type OpenDialog =
   | { kind: 'moveOut' }
   | { kind: 'addCar' }
   | { kind: 'removeCar'; vehicle: Vehicle }
+  | { kind: 'deactivate'; resident: Resident }
   | null;
 
 function residentState(resident: Resident): string {
@@ -44,40 +46,6 @@ function residentState(resident: Resident): string {
 
 function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? '' : 's'}`;
-}
-
-function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
-  return (
-    <Box>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', mb: 1 }}>
-        <Typography variant="h2">{title}</Typography>
-        {note && <Typography variant="body2" color="text.secondary">{note}</Typography>}
-      </Stack>
-      <Stack spacing={0.75}>{children}</Stack>
-    </Box>
-  );
-}
-
-function Card({ title, subtitle, plate = false, action }: { title: string; subtitle?: string; plate?: boolean; action?: ReactNode }) {
-  return (
-    <Stack direction="row" sx={{ bgcolor: 'background.paper', borderRadius: 1, px: 1.75, py: 1.5, alignItems: 'center', gap: 1 }}>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography sx={plate ? { fontFamily: fonts.display, fontWeight: 600, fontSize: 20, letterSpacing: '0.03em', lineHeight: 1.1 } : { fontWeight: 500 }}>
-          {title}
-        </Typography>
-        {subtitle && <Typography variant="body2" color="text.secondary">{subtitle}</Typography>}
-      </Box>
-      {action}
-    </Stack>
-  );
-}
-
-function EmptyBox({ children }: { children: ReactNode }) {
-  return (
-    <Box sx={{ border: `2px dashed ${tokens.line}`, borderRadius: 1, p: 1.75, color: 'text.secondary', fontSize: 15 }}>
-      {children}
-    </Box>
-  );
 }
 
 export function ApartmentDetail({ propertyId, apartment, version, onChanged, onMovedOut, onBack }: Props) {
@@ -101,8 +69,12 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
     let cancelled = false;
     setError(null);
 
-    Promise.all([listVehicles(propertyId, apartmentId), listResidents(propertyId, apartmentId)])
-      .then(([vehicles, residents]) => { if (!cancelled) setLoaded({ vehicles, residents }); })
+    Promise.all([
+      listVehicles(propertyId, apartmentId),
+      listResidents(propertyId, apartmentId),
+      listAuthorizations(propertyId, apartmentId),
+    ])
+      .then(([vehicles, residents, authorizations]) => { if (!cancelled) setLoaded({ vehicles, residents, authorizations }); })
       .catch((err) => { if (!cancelled) setError(err instanceof ApiError ? err.message : "Can't load this apartment"); });
 
     return () => { cancelled = true; };
@@ -111,7 +83,6 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
   if (!apartmentId) return null;
 
   const movedOut = apartment.status === 'MOVED_OUT';
-  const parking = apartment.activeAuthorizations ?? [];
   const maxVehicles = apartment.maxVehicles ?? 0;
   const atCarLimit = loaded !== null && loaded.vehicles.length >= maxVehicles;
 
@@ -121,13 +92,14 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
     onChanged();
   }
 
-  async function handleMoveIn() {
+  // For one-click actions without a dialog: their error shows at the top of the panel
+  async function runNow(action: () => Promise<unknown>, failMessage: string) {
     setActionError(null);
     try {
-      await moveIn(propertyId, apartmentId!);
+      await action();
       onChanged();
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "Couldn't move in. Try again");
+      setActionError(err instanceof ApiError ? err.message : failMessage);
     }
   }
 
@@ -141,7 +113,7 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
         <Stack direction="row" spacing={1} sx={{ ml: 'auto' }}>
           <Button variant="outlined" onClick={() => setDialog({ kind: 'edit' })}>Edit</Button>
           {movedOut
-            ? <Button variant="contained" onClick={handleMoveIn}>Move in</Button>
+            ? <Button variant="contained" onClick={() => runNow(() => moveIn(propertyId, apartmentId), "Couldn't move in. Try again")}>Move in</Button>
             : <Button variant="outlined" color="error" onClick={() => setDialog({ kind: 'moveOut' })} disabled={!loaded}>Move out</Button>}
         </Stack>
       </Stack>
@@ -173,26 +145,18 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
             )}
           </Section>
 
-          {/* Parking comes from the overview: the backend already decided what is active, the browser never re-checks dates */}
           <Section title="Parking">
-            {movedOut && <EmptyBox>None. A move-out removes the apartment's parking.</EmptyBox>}
-            {!movedOut && parking.length === 0 && (
-              <EmptyBox>
-                {flagFor(apartment) === 'noPermit' ? (
-                  <>
-                    <Box sx={{ mb: 0.75 }}><StatusFlag flag="noPermit" label="No active permit or reserved spot" /></Box>
-                    Their cars show as "No active permit" to tow operators.
-                  </>
-                ) : 'No active permit or reserved spot.'}
-              </EmptyBox>
-            )}
-            {!movedOut && parking.map((item) => <Card key={describeParking(item)} title={describeParking(item)} />)}
+            <ParkingSection propertyId={propertyId} apartment={apartment} authorizations={loaded.authorizations} onChanged={onChanged} />
           </Section>
 
           <Section title="Residents" note={plural(loaded.residents.length, 'account')}>
             {loaded.residents.length === 0 && <EmptyBox>No resident accounts.</EmptyBox>}
             {loaded.residents.map((resident) => (
-              <Card key={resident.id} title={resident.email ?? ''} subtitle={residentState(resident)} />
+              <Card key={resident.id} title={resident.email ?? ''} subtitle={residentState(resident)} muted={!resident.active}
+                    action={resident.active
+                      ? <Button color="error" onClick={() => setDialog({ kind: 'deactivate', resident })}>Deactivate</Button>
+                      // Bringing an account back is harmless, so no "are you sure?"
+                      : <Button onClick={() => runNow(() => activateUser(resident.id!), "Couldn't reactivate. Try again")}>Reactivate</Button>} />
             ))}
           </Section>
         </>
@@ -214,6 +178,13 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
           <Typography>
             It's deleted from unit {unit}. From then on, tow operators see this plate as <strong>Not registered</strong>.
           </Typography>
+        </ActionDialog>
+      )}
+
+      {dialog?.kind === 'deactivate' && (
+        <ActionDialog title={`Deactivate ${dialog.resident.email}?`} submitLabel="Deactivate" destructive onClose={() => setDialog(null)}
+                      onSubmit={async () => { await deactivateUser(dialog.resident.id!); done(); }}>
+          <Typography>They can't sign in anymore. The apartment's cars and parking don't change. You can reactivate it later.</Typography>
         </ActionDialog>
       )}
 

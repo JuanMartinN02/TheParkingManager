@@ -1,10 +1,10 @@
 import { Box, Stack, Typography } from '@mui/material';
+import type { PlateLookup } from '../../api/lookup';
 import { FactList } from '../../components/FactList';
 import { FormError } from '../../components/FormError';
 import { VerdictBanner } from '../../components/VerdictBanner';
-import { formatDate, formatTime } from '../../format';
+import { describeCar, formatDate, formatTime } from '../../format';
 import { fonts } from '../../theme/theme';
-import { describeCar } from '../../format';
 
 // Placeholder wording until ESW says what drivers must do here (status.md, ESW question 19)
 const NO_PERMIT_ACTION = ' ';
