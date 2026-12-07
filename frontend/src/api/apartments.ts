@@ -5,15 +5,45 @@ export type ApartmentOverview = components['schemas']['ApartmentOverview'];
 export type ParkingSummary = components['schemas']['AuthorizationSummary'];
 export type Vehicle = components['schemas']['VehicleResponse'];
 export type Resident = components['schemas']['UserResponse'];
+export type Apartment = components['schemas']['ApartmentResponse'];
+export type ApartmentInput = components['schemas']['ApartmentRequest'];
+export type VehicleInput = components['schemas']['VehicleRequest'];
+export type MoveOutResult = components['schemas']['MoveOutResponse'];
+
+const base = (propertyId: string) => `/properties/${propertyId}/apartments`;
 
 export function getApartmentsOverview(propertyId: string): Promise<ApartmentOverview[]> {
-  return api.get<ApartmentOverview[]>(`/properties/${propertyId}/apartments/overview`);
+  return api.get<ApartmentOverview[]>(`${base(propertyId)}/overview`);
+}
+
+export function createApartment(propertyId: string, input: ApartmentInput): Promise<Apartment> {
+  return api.post<Apartment>(base(propertyId), input);
+}
+
+export function updateApartment(propertyId: string, apartmentId: string, input: ApartmentInput): Promise<Apartment> {
+  return api.put<Apartment>(`${base(propertyId)}/${apartmentId}`, input);
+}
+
+export function moveOut(propertyId: string, apartmentId: string): Promise<MoveOutResult> {
+  return api.post<MoveOutResult>(`${base(propertyId)}/${apartmentId}/move-out`);
+}
+
+export function moveIn(propertyId: string, apartmentId: string): Promise<Apartment> {
+  return api.post<Apartment>(`${base(propertyId)}/${apartmentId}/move-in`);
 }
 
 export function listVehicles(propertyId: string, apartmentId: string): Promise<Vehicle[]> {
-  return api.get<Vehicle[]>(`/properties/${propertyId}/apartments/${apartmentId}/vehicles`);
+  return api.get<Vehicle[]>(`${base(propertyId)}/${apartmentId}/vehicles`);
+}
+
+export function addVehicle(propertyId: string, apartmentId: string, input: VehicleInput): Promise<Vehicle> {
+  return api.post<Vehicle>(`${base(propertyId)}/${apartmentId}/vehicles`, input);
+}
+
+export function removeVehicle(propertyId: string, apartmentId: string, vehicleId: string): Promise<void> {
+  return api.delete<void>(`${base(propertyId)}/${apartmentId}/vehicles/${vehicleId}`);
 }
 
 export function listResidents(propertyId: string, apartmentId: string): Promise<Resident[]> {
-  return api.get<Resident[]>(`/properties/${propertyId}/apartments/${apartmentId}/residents`);
+  return api.get<Resident[]>(`${base(propertyId)}/${apartmentId}/residents`);
 }

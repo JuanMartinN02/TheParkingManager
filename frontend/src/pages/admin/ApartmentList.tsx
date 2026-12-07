@@ -1,4 +1,4 @@
-import { MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography, Button} from '@mui/material';
 import type { ApartmentOverview } from '../../api/apartments';
 import { StatusFlag } from '../../components/StatusFlag';
 import { fonts, tokens } from '../../theme/theme';
@@ -13,6 +13,7 @@ type Props = {
   onSearchChange: (value: string) => void;
   filter: ApartmentFilter;
   onFilterChange: (value: ApartmentFilter) => void;
+  onAdd: () => void;
 };
 
 function parkingText(row: ApartmentOverview): string[] {
@@ -21,10 +22,13 @@ function parkingText(row: ApartmentOverview): string[] {
   return parking.length === 0 ? ['Nothing active'] : parking.map(describeParking);
 }
 
-export function ApartmentList({ rows, totalCount, selectedId, onSelect, search, onSearchChange, filter, onFilterChange }: Props) {
+export function ApartmentList({ rows, totalCount, selectedId, onSelect, search, onSearchChange, filter, onFilterChange, onAdd }: Props) {
   return (
     <>
-      <Typography variant="h1">Apartments</Typography>
+      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
+        <Typography variant="h1">Apartments</Typography>
+        <Button variant="contained" onClick={onAdd}>Add apartment</Button>
+      </Stack>
 
       <Stack direction="row" spacing={1.25} sx={{ mt: 2, mb: 1.25 }}>
         <TextField size="small" placeholder="Find a unit" value={search} onChange={(e) => onSearchChange(e.target.value)}
