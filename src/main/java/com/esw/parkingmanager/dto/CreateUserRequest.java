@@ -11,7 +11,6 @@ import java.util.UUID;
 public record CreateUserRequest(@NotBlank @Email String email,
                                 @NotBlank @Size(max = 100) String name,
                                 String phone,
-                                @NotBlank String temporaryPassword,
                                 @NotNull Role role,
                                 UUID propertyId,
                                 UUID apartmentId) {

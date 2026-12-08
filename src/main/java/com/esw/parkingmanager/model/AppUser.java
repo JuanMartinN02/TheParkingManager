@@ -2,6 +2,7 @@ package com.esw.parkingmanager.model;
 
 import jakarta.persistence.*;
 
+import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -54,6 +55,12 @@ public class AppUser {
     @Column(nullable = false)
     private boolean mustChangePassword = true;
 
+    // Null when the password was set directly (first admin, demo accounts): no email involved
+    @Enumerated(EnumType.STRING)
+    private CredentialsStatus credentialsStatus;
+
+    private Instant credentialsSentAt;
+
     public AppUser() {
     }
 
@@ -97,4 +104,10 @@ public class AppUser {
 
     public String getPhone() { return phone; }
     public void setPhone(String phone) { this.phone = phone; }
+
+    public CredentialsStatus getCredentialsStatus() { return credentialsStatus; }
+    public void setCredentialsStatus(CredentialsStatus credentialsStatus) { this.credentialsStatus = credentialsStatus; }
+
+    public Instant getCredentialsSentAt() { return credentialsSentAt; }
+    public void setCredentialsSentAt(Instant credentialsSentAt) { this.credentialsSentAt = credentialsSentAt; }
 }

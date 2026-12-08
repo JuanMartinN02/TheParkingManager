@@ -1,7 +1,6 @@
 package com.esw.parkingmanager.controller;
 
 import com.esw.parkingmanager.dto.CreateUserRequest;
-import com.esw.parkingmanager.dto.ResetPasswordRequest;
 import com.esw.parkingmanager.dto.UserResponse;
 import com.esw.parkingmanager.security.AccessGuard;
 import com.esw.parkingmanager.service.UserService;
@@ -42,9 +41,10 @@ public class UserController {
         return UserResponse.from(userService.deactivate(access.currentUser(), userId));
     }
 
-    @PostMapping("/{userId}/reset-password")
-    public UserResponse resetPassword(@PathVariable UUID userId, @Valid @RequestBody ResetPasswordRequest request) {
-        return UserResponse.from(userService.resetPassword(access.currentUser(), userId, request.temporaryPassword()));
+    // New temporary password + email. Also the way to fix a failed email or a forgotten password
+    @PostMapping("/{userId}/send-credentials")
+    public UserResponse sendCredentials(@PathVariable UUID userId) {
+        return UserResponse.from(userService.sendCredentials(access.currentUser(), userId));
     }
 
     @PostMapping("/{userId}/activate")

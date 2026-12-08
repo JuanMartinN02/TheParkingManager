@@ -5,10 +5,13 @@ import com.esw.parkingmanager.dto.CreateUserRequest;
 import com.esw.parkingmanager.model.Apartment;
 import com.esw.parkingmanager.model.ApartmentStatus;
 import com.esw.parkingmanager.model.AppUser;
+import com.esw.parkingmanager.model.CredentialsStatus;
 import com.esw.parkingmanager.model.Role;
 import com.esw.parkingmanager.repository.AppUserRepository;
 import com.esw.parkingmanager.repository.PropertyRepository;
 import com.esw.parkingmanager.security.PasswordPolicy;
+import com.esw.parkingmanager.security.TemporaryPassword;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -25,15 +28,18 @@ public class UserService {
     private final PropertyRepository propertyRepository;
     private final ApartmentService apartmentService;
     private final PasswordEncoder passwordEncoder;
+    private final ApplicationEventPublisher eventPublisher;
 
     public UserService(AppUserRepository userRepository,
                        PropertyRepository propertyRepository,
                        ApartmentService apartmentService,
-                       PasswordEncoder passwordEncoder) {
+                       PasswordEncoder passwordEncoder,
+                       ApplicationEventPublisher eventPublisher) {
         this.userRepository = userRepository;
         this.propertyRepository = propertyRepository;
         this.apartmentService = apartmentService;
         this.passwordEncoder = passwordEncoder;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -47,26 +53,20 @@ public class UserService {
         if (email.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is required");
         }
-        if (userRepository.existsByEmail(email)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists");
-        }
-
         String name = request.name() == null ? "" : request.name().trim();
         if (name.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Name is required");
         }
         String phone = PhoneNormalizer.normalize(request.phone());
-
-        PasswordPolicy.check(request.temporaryPassword());
+        if (userRepository.existsByEmail(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists");
+        }
 
         AppUser user = new AppUser();
         user.setEmail(email);
         user.setName(name);
         user.setPhone(phone);
-        user.setPasswordHash(passwordEncoder.encode(request.temporaryPassword()));
         user.setRole(request.role());
-        // Temporary password, so the user picks their own at first login
-        user.setMustChangePassword(true);
 
         // Which links an account has depends on its role
         switch (request.role()) {
@@ -103,7 +103,7 @@ public class UserService {
             }
         }
 
-        return userRepository.save(user);
+        return issueCredentials(user);
     }
 
     public List<AppUser> list(AppUser viewer) {
@@ -140,15 +140,15 @@ public class UserService {
         return userRepository.save(target);
     }
 
-    // No email recovery yet, so a forgotten password means an admin sets a new temporary one
+    // Always a NEW password: only the hash is stored, so the old one can't be sent again
     @Transactional
-    public AppUser resetPassword(AppUser actor, UUID userId, String temporaryPassword) {
+    public AppUser sendCredentials(AppUser actor, UUID userId) {
         AppUser target = findUser(userId);
         checkCanManage(actor, target);
-        PasswordPolicy.check(temporaryPassword);
-        target.setPasswordHash(passwordEncoder.encode(temporaryPassword));
-        target.setMustChangePassword(true);
-        return userRepository.save(target);
+        if (!target.isActive()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Account is deactivated. Reactivate it first");
+        }
+        return issueCredentials(target);
     }
 
     @Transactional
@@ -195,6 +195,20 @@ public class UserService {
         apartmentService.getOne(propertyId, apartmentId);
 
         return userRepository.findByApartmentId(apartmentId);
+    }
+
+    private AppUser issueCredentials(AppUser user) {
+        String temporaryPassword = TemporaryPassword.generate();
+        user.setPasswordHash(passwordEncoder.encode(temporaryPassword));
+        // The user picks their own password at first sign-in
+        user.setMustChangePassword(true);
+        user.setCredentialsStatus(CredentialsStatus.PENDING);
+        AppUser saved = userRepository.save(user);
+
+        // The email goes out only after the commit, so a failed email never undoes the account
+        eventPublisher.publishEvent(new CredentialsIssuedEvent(
+                saved.getId(), saved.getEmail(), saved.getName(), temporaryPassword));
+        return saved;
     }
 
     private AppUser findUser(UUID userId) {

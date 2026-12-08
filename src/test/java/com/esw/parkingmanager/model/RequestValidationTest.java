@@ -77,14 +77,14 @@ class RequestValidationTest {
     @Test
     void userEmailMustLookLikeAnEmail() {
         CreateUserRequest request = new CreateUserRequest("not-an-email", "Ana Lopez", null,
-                "a-long-temporary-pass", Role.TOWING_OPERATOR, null, null);
+                Role.TOWING_OPERATOR, null, null);
         assertThat(invalidFields(validator.validate(request))).containsExactly("email");
     }
 
     @Test
     void userNeedsAName() {
         CreateUserRequest request = new CreateUserRequest("ana@test.com", " ", null,
-                "a-long-temporary-pass", Role.TOWING_OPERATOR, null, null);
+                Role.TOWING_OPERATOR, null, null);
         assertThat(invalidFields(validator.validate(request))).containsExactly("name");
     }
 
