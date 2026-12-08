@@ -12,6 +12,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
+import com.esw.parkingmanager.repository.VisitorPassRepository;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -33,7 +34,8 @@ class ApartmentServiceTest {
     private static final UUID APARTMENT_301 = UUID.randomUUID();
     private static final UUID APARTMENT_302 = UUID.randomUUID();
     // Nov 14 in Houston
-    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-14T18:00:00Z"), ZoneId.of("America/Chicago"));
+    private static final Instant NOW = Instant.parse("2026-11-14T18:00:00Z");
+    private static final Clock CLOCK = Clock.fixed(NOW, ZoneId.of("America/Chicago"));
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 14);
 
     @Mock private ApartmentRepository apartmentRepository;
@@ -41,14 +43,15 @@ class ApartmentServiceTest {
     @Mock private VehicleRepository vehicleRepository;
     @Mock private ParkingAuthorizationRepository authorizationRepository;
     @Mock private AppUserRepository userRepository;
+    @Mock private VisitorPassRepository visitorPassRepository;
     
 
     private ApartmentService service;
 
     @BeforeEach
     void setUp() {
-            service = new ApartmentService(apartmentRepository, propertyRepository, vehicleRepository,
-                authorizationRepository, userRepository, CLOCK);
+        service = new ApartmentService(apartmentRepository, propertyRepository, vehicleRepository,
+                authorizationRepository, userRepository, visitorPassRepository, CLOCK);
     }
 
     @Test
@@ -60,6 +63,10 @@ class ApartmentServiceTest {
         when(vehicleRepository.deleteByApartmentId(APARTMENT_301)).thenReturn(3L);
         when(userRepository.findByApartmentIdAndActiveTrue(APARTMENT_301)).thenReturn(List.of(resident1, resident2));
 
+        VisitorPass pass = new VisitorPass();
+        pass.setExpiresAt(NOW.plusSeconds(3600));
+        when(visitorPassRepository.findActiveForApartment(APARTMENT_301, NOW)).thenReturn(List.of(pass));
+
         MoveOutResponse response = service.moveOut(PROPERTY_A, APARTMENT_301);
 
         assertThat(apartment.getStatus()).isEqualTo(ApartmentStatus.MOVED_OUT);
@@ -68,6 +75,9 @@ class ApartmentServiceTest {
         assertThat(response.authorizationsRemoved()).isEqualTo(2);
         assertThat(response.vehiclesRemoved()).isEqualTo(3);
         assertThat(response.accountsDeactivated()).isEqualTo(2);
+        // A visitor of someone who left stops being covered at the move-out moment
+        assertThat(pass.getCancelledAt()).isEqualTo(NOW);
+        assertThat(response.visitorPassesCancelled()).isEqualTo(1);
     }
 
     @Test
@@ -78,7 +88,7 @@ class ApartmentServiceTest {
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
         // Nothing may be touched when the move-out is refused
-        verifyNoInteractions(vehicleRepository, authorizationRepository, userRepository);
+        verifyNoInteractions(vehicleRepository, authorizationRepository, userRepository, visitorPassRepository);
     }
 
     @Test

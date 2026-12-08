@@ -12,7 +12,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import com.esw.parkingmanager.model.VisitorPass;
+import com.esw.parkingmanager.repository.VisitorPassRepository;
 
+import java.time.Instant;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -28,19 +31,23 @@ public class ApartmentService {
     private final VehicleRepository vehicleRepository;
     private final ParkingAuthorizationRepository authorizationRepository;
     private final AppUserRepository userRepository;
+    // The repository, not VisitorPassService: that service already uses this one, and two services
+    // that need each other is a circular dependency Spring refuses to start with
+    private final VisitorPassRepository visitorPassRepository;
     private final Clock clock;
 
     public ApartmentService(ApartmentRepository apartmentRepository,
                             PropertyRepository propertyRepository,
                             VehicleRepository vehicleRepository,
                             ParkingAuthorizationRepository authorizationRepository,
-                            AppUserRepository userRepository,
+                            AppUserRepository userRepository, VisitorPassRepository visitorPassRepository,
                             Clock clock) {
         this.apartmentRepository = apartmentRepository;
         this.propertyRepository = propertyRepository;
         this.vehicleRepository = vehicleRepository;
         this.authorizationRepository = authorizationRepository;
         this.userRepository = userRepository;
+        this.visitorPassRepository = visitorPassRepository;
         this.clock = clock;
     }
 
@@ -108,10 +115,17 @@ public class ApartmentService {
         residents.forEach(resident -> resident.setActive(false));
         userRepository.saveAll(residents);
 
+        // Visitors of someone who left aren't covered anymore. Cancelled, not deleted: the record stays
+        Instant now = Instant.now(clock);
+        List<VisitorPass> passes = visitorPassRepository.findActiveForApartment(apartmentId, now);
+        passes.forEach(pass -> pass.setCancelledAt(now));
+        visitorPassRepository.saveAll(passes);
+
         apartment.setStatus(ApartmentStatus.MOVED_OUT);
         apartmentRepository.save(apartment);
 
-        return new MoveOutResponse(apartment.getUnitNumber(), authorizationsRemoved, vehiclesRemoved, residents.size());
+        return new MoveOutResponse(apartment.getUnitNumber(), authorizationsRemoved, vehiclesRemoved, residents.size(),
+                passes.size());
     }
 
     @Transactional

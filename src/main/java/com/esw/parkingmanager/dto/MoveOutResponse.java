@@ -4,5 +4,6 @@ package com.esw.parkingmanager.dto;
 public record MoveOutResponse(String unitNumber,
                               long authorizationsRemoved,
                               long vehiclesRemoved,
-                              int accountsDeactivated) {
+                              int accountsDeactivated,
+                              int visitorPassesCancelled) {
 }
