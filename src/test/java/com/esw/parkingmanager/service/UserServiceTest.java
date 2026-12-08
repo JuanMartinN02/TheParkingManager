@@ -5,6 +5,7 @@ import com.esw.parkingmanager.dto.CreateUserRequest;
 import com.esw.parkingmanager.model.*;
 import com.esw.parkingmanager.repository.AppUserRepository;
 import com.esw.parkingmanager.repository.PropertyRepository;
+import com.esw.parkingmanager.dto.BulkResidentRow;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.List;
+import java.util.ArrayList;
 
 import static com.esw.parkingmanager.model.Role.*;
 import static org.assertj.core.api.Assertions.*;
@@ -218,6 +220,73 @@ class UserServiceTest {
         verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
+    // ---------- Bulk residents ----------
+
+    @Test
+    void bulkCreatesResidentsAndSendsEachTheirCredentials() {
+        Apartment unit301 = unit("301", ApartmentStatus.ACTIVE);
+        Apartment unit302 = unit("302", ApartmentStatus.ACTIVE);
+        when(propertyRepository.existsById(PROPERTY_A)).thenReturn(true);
+        when(apartmentService.list(PROPERTY_A)).thenReturn(List.of(unit301, unit302));
+        when(userRepository.findExistingEmails(any())).thenReturn(List.of());
+        savesWhatItGets();
+
+        List<AppUser> created = service.createResidentsBulk(PROPERTY_A, List.of(
+                new BulkResidentRow(" 301 ", " Ana Lopez ", "Ana@Test.com", "(713) 555-0141"),
+                new BulkResidentRow("302", "Ben Ortiz", "ben@test.com", null)));
+
+        assertThat(created).hasSize(2);
+        AppUser ana = created.get(0);
+        assertThat(ana.getRole()).isEqualTo(RESIDENT);
+        assertThat(ana.getApartment()).isSameAs(unit301);
+        assertThat(ana.getProperty().getId()).isEqualTo(PROPERTY_A);
+        assertThat(ana.getName()).isEqualTo("Ana Lopez");
+        assertThat(ana.getEmail()).isEqualTo("ana@test.com");
+        assertThat(ana.getPhone()).isEqualTo("7135550141");
+        assertThat(created.get(1).getApartment()).isSameAs(unit302);
+        // One email per new account
+        verify(eventPublisher, times(2)).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void bulkReportsEveryBadRowAndCreatesNobody() {
+        when(propertyRepository.existsById(PROPERTY_A)).thenReturn(true);
+        when(apartmentService.list(PROPERTY_A)).thenReturn(List.of(
+                unit("301", ApartmentStatus.ACTIVE), unit("303", ApartmentStatus.MOVED_OUT)));
+        when(userRepository.findExistingEmails(any())).thenReturn(List.of("taken@test.com"));
+
+        List<BulkResidentRow> rows = List.of(
+                new BulkResidentRow("999", "No Unit", "a@test.com", null),
+                new BulkResidentRow("301", "Taken Email", "Taken@test.com", null),
+                new BulkResidentRow("301", "Bad Phone", "b@test.com", "555-0199"),
+                new BulkResidentRow("301", "Fine Row", "same@test.com", null),
+                new BulkResidentRow("301", "Same Email", " SAME@test.com", null),
+                new BulkResidentRow("303", "Moved Out", "c@test.com", null));
+
+        assertThatThrownBy(() -> service.createResidentsBulk(PROPERTY_A, rows))
+                .isInstanceOfSatisfying(InvalidRowsException.class, e -> assertThat(e.getErrors()).containsOnlyKeys(
+                        "residents[0].unitNumber",
+                        "residents[1].email",
+                        "residents[2].phone",
+                        "residents[4].email",
+                        "residents[5].unitNumber"));
+        // Five bad rows and one good one: still nobody is created or emailed
+        verify(userRepository, never()).save(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void bulkResidentsHaveALimit() {
+        when(propertyRepository.existsById(PROPERTY_A)).thenReturn(true);
+        List<BulkResidentRow> tooMany = new ArrayList<>();
+        for (int i = 0; i < 301; i++) {
+            tooMany.add(new BulkResidentRow("301", "Resident " + i, "r" + i + "@test.com", null));
+        }
+
+        assertStatus(() -> service.createResidentsBulk(PROPERTY_A, tooMany), HttpStatus.BAD_REQUEST);
+        verify(apartmentService, never()).list(any());
+    }
+
     // ---------- Changing password ----------
 
     @Test
@@ -338,6 +407,14 @@ class UserServiceTest {
             user.setProperty(property(propertyId));
         }
         return user;
+    }
+
+    // An apartment of PROPERTY_A as the property's apartment list returns it
+    private Apartment unit(String unitNumber, ApartmentStatus status) {
+        Apartment apartment = apartment(UUID.randomUUID(), PROPERTY_A);
+        apartment.setUnitNumber(unitNumber);
+        apartment.setStatus(status);
+        return apartment;
     }
 
     private Property property(UUID id) {

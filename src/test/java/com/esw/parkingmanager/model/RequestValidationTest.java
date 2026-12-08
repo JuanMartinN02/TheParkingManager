@@ -1,11 +1,6 @@
 package com.esw.parkingmanager.model;
 
-import com.esw.parkingmanager.dto.ApartmentRequest;
-import com.esw.parkingmanager.dto.CreateUserRequest;
-import com.esw.parkingmanager.dto.PropertyRequest;
-import com.esw.parkingmanager.dto.VehicleRequest;
-import com.esw.parkingmanager.dto.VisitorPassRequest;
-import com.esw.parkingmanager.dto.BulkApartmentRequest;
+import com.esw.parkingmanager.dto.*;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
@@ -126,6 +121,14 @@ class RequestValidationTest {
         VisitorPass pass = new VisitorPassRequest("ABC123", " ", "").toEntity();
         assertThat(pass.getMake()).isNull();
         assertThat(pass.getColor()).isNull();
+    }
+
+    @Test
+    void everyBulkResidentRowIsValidated() {
+        BulkResidentRequest request = new BulkResidentRequest(List.of(
+                new BulkResidentRow("301", "Ana Lopez", "ana@test.com", null),
+                new BulkResidentRow("302", "Ben Ortiz", "not-an-email", null)));
+        assertThat(invalidFields(validator.validate(request))).containsExactly("residents[1].email");
     }
 
     private <T> Set<String> invalidFields(Set<ConstraintViolation<T>> violations) {

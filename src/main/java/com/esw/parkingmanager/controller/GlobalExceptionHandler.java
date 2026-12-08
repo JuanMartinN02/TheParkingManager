@@ -1,6 +1,7 @@
 package com.esw.parkingmanager.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
+import com.esw.parkingmanager.service.InvalidRowsException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -38,6 +39,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setDetail("Some fields are invalid");
         problem.setProperty("errors", errors);
         return handleExceptionInternal(ex, problem, headers, status, request);
+    }
+
+    // A bulk request with bad rows: same shape as @Valid errors, so the screen treats both alike
+    @ExceptionHandler(InvalidRowsException.class)
+    public ProblemDetail handleInvalidRows(InvalidRowsException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        problem.setProperty("errors", ex.getErrors());
+        return problem;
     }
 
     // A unique rule in the database was hit, usually two requests creating the same thing at the same moment

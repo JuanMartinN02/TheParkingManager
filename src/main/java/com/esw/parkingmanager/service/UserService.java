@@ -11,6 +11,7 @@ import com.esw.parkingmanager.repository.AppUserRepository;
 import com.esw.parkingmanager.repository.PropertyRepository;
 import com.esw.parkingmanager.security.PasswordPolicy;
 import com.esw.parkingmanager.security.TemporaryPassword;
+import com.esw.parkingmanager.dto.BulkResidentRow;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -18,11 +19,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class UserService {
+
+    // Every new account hashes a password (about 0.1 s each), so 300 keeps one request well under a minute
+    private static final int MAX_BULK_RESIDENTS = 300;
 
     private final AppUserRepository userRepository;
     private final PropertyRepository propertyRepository;
@@ -104,6 +115,76 @@ public class UserService {
         }
 
         return issueCredentials(user);
+    }
+
+    // All or nothing. Every problem in every row comes back at once, so the admin fixes the paste in one go
+    @Transactional
+    public List<AppUser> createResidentsBulk(UUID propertyId, List<BulkResidentRow> rows) {
+        if (!propertyRepository.existsById(propertyId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Property not found");
+        }
+        if (rows == null || rows.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No residents provided");
+        }
+        if (rows.size() > MAX_BULK_RESIDENTS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Too many residents: " + rows.size() + " (max " + MAX_BULK_RESIDENTS + "). Paste them in smaller batches");
+        }
+
+        // One query for the property's apartments and one for the emails, however many rows there are
+        Map<String, Apartment> apartmentsByUnit = apartmentService.list(propertyId).stream()
+                .collect(Collectors.toMap(Apartment::getUnitNumber, Function.identity()));
+        List<String> emails = rows.stream().map(row -> AppUser.normalizeEmail(row.email())).toList();
+        Set<String> taken = new HashSet<>(userRepository.findExistingEmails(emails));
+
+        Map<String, String> errors = new LinkedHashMap<>();
+        Set<String> emailsSoFar = new HashSet<>();
+        List<AppUser> residents = new ArrayList<>();
+
+        for (int i = 0; i < rows.size(); i++) {
+            BulkResidentRow row = rows.get(i);
+            String field = "residents[" + i + "].";
+            int errorsBefore = errors.size();
+
+            String unitNumber = row.unitNumber() == null ? "" : row.unitNumber().trim();
+            Apartment apartment = apartmentsByUnit.get(unitNumber);
+            if (apartment == null) {
+                errors.put(field + "unitNumber", "Unit " + unitNumber + " doesn't exist in this property");
+            } else if (apartment.getStatus() != ApartmentStatus.ACTIVE) {
+                errors.put(field + "unitNumber", "Unit " + unitNumber + " is moved out");
+            }
+
+            String name = row.name() == null ? "" : row.name().trim();
+            if (name.isEmpty()) {
+                errors.put(field + "name", "Name is required");
+            }
+
+            String email = emails.get(i);
+            if (email.isEmpty()) {
+                errors.put(field + "email", "Email is required");
+            } else if (taken.contains(email)) {
+                errors.put(field + "email", "An account with this email already exists");
+            } else if (!emailsSoFar.add(email)) {
+                errors.put(field + "email", "This email is already in another row");
+            }
+
+            String phone = null;
+            try {
+                phone = PhoneNormalizer.normalize(row.phone());
+            } catch (ResponseStatusException e) {
+                errors.put(field + "phone", e.getReason());
+            }
+
+            // A row with any problem is never built, but the loop goes on to find the other rows' problems
+            if (errors.size() == errorsBefore) {
+                residents.add(newResident(email, name, phone, apartment));
+            }
+        }
+
+        if (!errors.isEmpty()) {
+            throw new InvalidRowsException("Some rows have problems. Nothing was created", errors);
+        }
+        return residents.stream().map(this::issueCredentials).toList();
     }
 
     public List<AppUser> list(AppUser viewer) {
@@ -195,6 +276,18 @@ public class UserService {
         apartmentService.getOne(propertyId, apartmentId);
 
         return userRepository.findByApartmentId(apartmentId);
+    }
+
+    private AppUser newResident(String email, String name, String phone, Apartment apartment) {
+        AppUser resident = new AppUser();
+        resident.setEmail(email);
+        resident.setName(name);
+        resident.setPhone(phone);
+        resident.setRole(Role.RESIDENT);
+        resident.setApartment(apartment);
+        // Copied from the apartment, never from the request, same as single create
+        resident.setProperty(apartment.getProperty());
+        return resident;
     }
 
     private AppUser issueCredentials(AppUser user) {

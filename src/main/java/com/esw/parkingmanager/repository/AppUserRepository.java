@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Collection;
 
 public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
 
@@ -30,6 +31,10 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
 
     // Only residents have an apartment, so this lists an apartment's residents, deactivated ones included
     List<AppUser> findByApartmentId(UUID apartmentId);
+
+    // For bulk create: which of these emails already have an account, in one query instead of one per row
+    @Query("SELECT u.email FROM AppUser u WHERE u.email IN :emails")
+    List<String> findExistingEmails(@Param("emails") Collection<String> emails);
 
     // Only these two columns: saving the whole user could undo a password change made at the same moment
     @Modifying
