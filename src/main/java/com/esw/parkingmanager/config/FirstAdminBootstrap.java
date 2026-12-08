@@ -19,7 +19,6 @@ import com.esw.parkingmanager.security.PasswordPolicy;
 public class FirstAdminBootstrap implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(FirstAdminBootstrap.class);
-    private static final int MIN_PASSWORD_LENGTH = 12;
 
     private final AppUserRepository userRepository;
     private final PasswordEncoder passwordEncoder;

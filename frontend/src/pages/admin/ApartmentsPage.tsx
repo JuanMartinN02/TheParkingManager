@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Box, CircularProgress, useMediaQuery } from '@mui/material';
+import { Alert, Box, CircularProgress, Snackbar, useMediaQuery } from '@mui/material';
 import { ApiError } from '../../api/client';
-import { getApartmentsOverview, type ApartmentOverview } from '../../api/apartments';
+import { createApartment, getApartmentsOverview, type ApartmentOverview, type MoveOutResult } from '../../api/apartments';
 import { useProperty } from '../../auth/PropertyContext';
 import { FormError } from '../../components/FormError';
 import { tokens } from '../../theme/theme';
 import { ApartmentDetail } from './ApartmentDetail';
+import { ApartmentFormDialog } from './ApartmentFormDialog';
 import { ApartmentList } from './ApartmentList';
 import { filterRows, sortByUnit, type ApartmentFilter } from './apartmentRows';
+
+function moveOutSummary(result: MoveOutResult): string {
+  return `Unit ${result.unitNumber} moved out: ${result.vehiclesRemoved ?? 0} car(s) and ${result.authorizationsRemoved ?? 0} ` +
+    `parking item(s) removed, ${result.accountsDeactivated ?? 0} account(s) deactivated.`;
+}
 
 export function ApartmentsPage() {
   const { property, loading: propertyLoading, error: propertyError } = useProperty();
@@ -18,29 +24,37 @@ export function ApartmentsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<ApartmentFilter>('all');
+  // Goes up by one after every change; the list and the detail reload when it does
+  const [version, setVersion] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Same breakpoint as the design: below it the list and the detail take turns on screen
   const narrow = useMediaQuery('(max-width:980px)');
+
+  // A different property starts clean: its list must not mix with the previous one
+  useEffect(() => {
+    setRows(null);
+    setSelectedId(null);
+  }, [propertyId]);
 
   useEffect(() => {
     if (!propertyId) return;
     // An answer for the previous property must not land after switching
     let cancelled = false;
-    setRows(null);
     setError(null);
-    // A selection from another property means nothing here
-    setSelectedId(null);
 
     getApartmentsOverview(propertyId)
       .then((list) => { if (!cancelled) setRows(sortByUnit(list)); })
       .catch((err) => { if (!cancelled) setError(err instanceof ApiError ? err.message : "Can't load the apartments"); });
 
     return () => { cancelled = true; };
-  }, [propertyId]);
+  }, [propertyId, version]);
 
   // Re-filtering only when its inputs change, not on every render
   const visibleRows = useMemo(() => filterRows(rows ?? [], filter, search), [rows, filter, search]);
   const selected = rows?.find((row) => row.id === selectedId) ?? null;
+  const reload = () => setVersion((v) => v + 1);
 
   if (propertyLoading) return <CircularProgress sx={{ display: 'block', mx: 'auto', mt: 6 }} />;
   if (!propertyId) return <FormError message={propertyError ?? 'There is no property to show.'} />;
@@ -49,19 +63,38 @@ export function ApartmentsPage() {
 
   const list = (
     <ApartmentList rows={visibleRows} totalCount={rows.length} selectedId={selectedId} onSelect={setSelectedId}
-                   search={search} onSearchChange={setSearch} filter={filter} onFilterChange={setFilter} />
+                   search={search} onSearchChange={setSearch} filter={filter} onFilterChange={setFilter}
+                   onAdd={() => setAdding(true)} />
   );
-  const detail = selected && <ApartmentDetail propertyId={propertyId} apartment={selected} onBack={narrow ? () => setSelectedId(null) : undefined} />;
-
-  if (narrow) return selected ? detail : list;
+  const detail = selected && (
+    <ApartmentDetail propertyId={propertyId} apartment={selected} version={version} onChanged={reload}
+                     onMovedOut={(result) => setNotice(moveOutSummary(result))}
+                     onBack={narrow ? () => setSelectedId(null) : undefined} />
+  );
 
   return (
-    // Negative margin undoes the shell's page padding, so the divider runs the full height like the design
-    <Box sx={{ m: -2, display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(0, 1fr)', minHeight: 'calc(100vh - 64px)' }}>
-      <Box sx={{ p: 2.75, borderRight: `1px solid ${tokens.line}` }}>{list}</Box>
-      <Box sx={{ p: 2.75 }}>
-        {detail ?? <Box sx={{ color: 'text.secondary', mt: 1 }}>Pick an apartment to see its cars, parking and residents.</Box>}
-      </Box>
-    </Box>
+    <>
+      {narrow ? (selected ? detail : list) : (
+        // Negative margin undoes the shell's page padding, so the divider runs the full height like the design
+        <Box sx={{ m: -2, display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(0, 1fr)', minHeight: 'calc(100vh - 64px)' }}>
+          <Box sx={{ p: 2.75, borderRight: `1px solid ${tokens.line}` }}>{list}</Box>
+          <Box sx={{ p: 2.75 }}>
+            {detail ?? <Box sx={{ color: 'text.secondary', mt: 1 }}>Pick an apartment to see its cars, parking and residents.</Box>}
+          </Box>
+        </Box>
+      )}
+
+      {adding && (
+        <ApartmentFormDialog onSave={(input) => createApartment(propertyId, input)} onClose={() => setAdding(false)}
+                             // The new apartment opens right away, so the admin can add its cars next
+                             onSaved={(saved) => { setAdding(false); reload(); setSelectedId(saved.id ?? null); }} />
+      )}
+
+      {/* The move-out answer says what was removed, so nothing disappears without the admin knowing */}
+      <Snackbar open={notice !== null} autoHideDuration={8000} onClose={() => setNotice(null)}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+        <Alert severity="info" variant="filled" onClose={() => setNotice(null)}>{notice}</Alert>
+      </Snackbar>
+    </>
   );
 }
