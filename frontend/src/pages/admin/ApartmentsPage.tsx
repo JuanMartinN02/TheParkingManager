@@ -11,8 +11,9 @@ import { ApartmentList } from './ApartmentList';
 import { filterRows, sortByUnit, type ApartmentFilter } from './apartmentRows';
 
 function moveOutSummary(result: MoveOutResult): string {
-  return `Unit ${result.unitNumber} moved out: ${result.vehiclesRemoved ?? 0} car(s) and ${result.authorizationsRemoved ?? 0} ` +
-    `parking item(s) removed, ${result.accountsDeactivated ?? 0} account(s) deactivated.`;
+    return `Unit ${result.unitNumber} moved out: ${result.vehiclesRemoved ?? 0} car(s) and ${result.authorizationsRemoved ?? 0} ` +
+    `parking item(s) removed, ${result.accountsDeactivated ?? 0} account(s) deactivated, ` +
+    `${result.visitorPassesCancelled ?? 0} visitor pass(es) cancelled.`;
 }
 
 export function ApartmentsPage() {

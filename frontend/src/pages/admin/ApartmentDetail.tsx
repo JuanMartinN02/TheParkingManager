@@ -3,7 +3,8 @@ import { Box, Button, CircularProgress, Stack, Typography } from '@mui/material'
 import { ApiError } from '../../api/client';
 import {
   addVehicle, listAuthorizations, listResidents, listVehicles, moveIn, moveOut, removeVehicle, updateApartment,
-  type ApartmentOverview, type Authorization, type MoveOutResult, type Resident, type Vehicle,
+  type ApartmentOverview, type Authorization, type MoveOutResult, type Resident, type Vehicle, listVisitorPasses,
+  type VisitorPass
 } from '../../api/apartments';
 import { activateUser, deactivateUser } from '../../api/users';
 import { ActionDialog } from '../../components/ActionDialog';
@@ -14,6 +15,7 @@ import { ApartmentFormDialog } from './ApartmentFormDialog';
 import { Card, EmptyBox, Section } from './DetailParts';
 import { ParkingSection } from './ParkingSection';
 import { VehicleFormDialog } from './VehicleFormDialog';
+import { VisitorPassSection } from './VisitorPassSection';
 
 type Props = {
   propertyId: string;
@@ -27,7 +29,7 @@ type Props = {
   onBack?: () => void;
 };
 
-type Loaded = { vehicles: Vehicle[]; residents: Resident[]; authorizations: Authorization[] };
+type Loaded = { vehicles: Vehicle[]; residents: Resident[]; authorizations: Authorization[], passes: VisitorPass[] };
 
 // Only one dialog can be open, so one state value says which (and for what)
 type OpenDialog =
@@ -72,9 +74,12 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
     Promise.all([
       listVehicles(propertyId, apartmentId),
       listResidents(propertyId, apartmentId),
-      listAuthorizations(propertyId, apartmentId),
+      listAuthorizations(propertyId, apartmentId),   
+      listVisitorPasses(propertyId, apartmentId),
     ])
-      .then(([vehicles, residents, authorizations]) => { if (!cancelled) setLoaded({ vehicles, residents, authorizations }); })
+      .then(([vehicles, residents, authorizations, passes]) => {
+        if (!cancelled) setLoaded({ vehicles, residents, authorizations, passes });
+      })
       .catch((err) => { if (!cancelled) setError(err instanceof ApiError ? err.message : "Can't load this apartment"); });
 
     return () => { cancelled = true; };
@@ -149,6 +154,10 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
             <ParkingSection propertyId={propertyId} apartment={apartment} authorizations={loaded.authorizations} onChanged={onChanged} />
           </Section>
 
+          <Section title="Visitor passes" note={`${loaded.passes.length} of ${apartment.maxVisitorPasses ?? 0} in use`}>
+            <VisitorPassSection propertyId={propertyId} apartment={apartment} passes={loaded.passes} onChanged={onChanged} />
+          </Section>
+
           <Section title="Residents" note={plural(loaded.residents.length, 'account')}>
             {loaded.residents.length === 0 && <EmptyBox>No resident accounts.</EmptyBox>}
             {loaded.residents.map((resident) => (
@@ -192,8 +201,8 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
         <ActionDialog title={`Move out unit ${unit}?`} submitLabel="Move out" destructive onClose={() => setDialog(null)}
                       onSubmit={async () => { const result = await moveOut(propertyId, apartmentId); done(); onMovedOut(result); }}>
           <Typography>
-            This deletes its {plural(loaded.vehicles.length, 'car')} and all its parking, and deactivates
-            its {plural(loaded.residents.filter((r) => r.active).length, 'resident account')}.
+            This deletes its {plural(loaded.vehicles.length, 'car')} and all its parking, deactivates
+            its {plural(loaded.residents.filter((r) => r.active).length, 'resident account')} and cancels its visitor passes.
           </Typography>
           <Typography>Its cars will show as <strong>Not registered</strong> to tow operators. This can't be undone.</Typography>
         </ActionDialog>
