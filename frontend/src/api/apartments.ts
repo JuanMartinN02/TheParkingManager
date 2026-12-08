@@ -24,6 +24,11 @@ export function createApartment(propertyId: string, input: ApartmentInput): Prom
   return api.post<Apartment>(base(propertyId), input);
 }
 
+// All or nothing: if one is refused, none is created
+export function createApartmentsBulk(propertyId: string, apartments: ApartmentInput[]): Promise<Apartment[]> {
+  return api.post<Apartment[]>(`${base(propertyId)}/bulk`, { apartments });
+}
+
 export function updateApartment(propertyId: string, apartmentId: string, input: ApartmentInput): Promise<Apartment> {
   return api.put<Apartment>(`${base(propertyId)}/${apartmentId}`, input);
 }

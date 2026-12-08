@@ -1,19 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
 import { ApiError } from '../../api/client';
 import {
-  addVehicle, listAuthorizations, listResidents, listVehicles, moveIn, moveOut, removeVehicle, updateApartment,
-  type ApartmentOverview, type Authorization, type MoveOutResult, type Resident, type Vehicle, listVisitorPasses,
-  type VisitorPass
+  addVehicle, listAuthorizations, listResidents, listVehicles, listVisitorPasses, moveIn, moveOut, removeVehicle, updateApartment,
+  type ApartmentOverview, type Authorization, type MoveOutResult, type Resident, type Vehicle, type VisitorPass,
 } from '../../api/apartments';
-import { activateUser, deactivateUser } from '../../api/users';
+import { activateUser, createUser, deactivateUser, sendCredentials } from '../../api/users';
 import { ActionDialog } from '../../components/ActionDialog';
 import { FormError } from '../../components/FormError';
 import { StatusFlag } from '../../components/StatusFlag';
-import { describeCar } from '../../format';
+import { describeCar, formatDateTime, formatPhone } from '../../format';
 import { ApartmentFormDialog } from './ApartmentFormDialog';
 import { Card, EmptyBox, Section } from './DetailParts';
 import { ParkingSection } from './ParkingSection';
+import { ResidentFormDialog } from './ResidentFormDialog';
 import { VehicleFormDialog } from './VehicleFormDialog';
 import { VisitorPassSection } from './VisitorPassSection';
 
@@ -29,7 +29,7 @@ type Props = {
   onBack?: () => void;
 };
 
-type Loaded = { vehicles: Vehicle[]; residents: Resident[]; authorizations: Authorization[], passes: VisitorPass[] };
+type Loaded = { vehicles: Vehicle[]; residents: Resident[]; authorizations: Authorization[]; passes: VisitorPass[] };
 
 // Only one dialog can be open, so one state value says which (and for what)
 type OpenDialog =
@@ -38,13 +38,31 @@ type OpenDialog =
   | { kind: 'addCar' }
   | { kind: 'removeCar'; vehicle: Vehicle }
   | { kind: 'deactivate'; resident: Resident }
+  | { kind: 'addResident' }
+  | { kind: 'sendCredentials'; resident: Resident }
   | null;
 
+// What the admin needs to know about an account, most urgent first
 function residentState(resident: Resident): string {
   if (!resident.active) return 'Deactivated';
-  if (resident.mustChangePassword) return "Hasn't changed the temporary password";
+  if (resident.credentialsStatus === 'FAILED') return 'Credentials email failed. Send it again';
+  if (resident.credentialsStatus === 'PENDING') return 'Sending credentials…';
+  if (resident.mustChangePassword) {
+    return resident.credentialsSentAt
+      ? `Credentials sent ${formatDateTime(resident.credentialsSentAt)}, hasn't signed in yet`
+      : "Hasn't changed the temporary password";
+  }
   return 'Active account';
 }
+
+function residentDetails(resident: Resident): string {
+  return [resident.name ? resident.email : null, resident.phone ? formatPhone(resident.phone) : null, residentState(resident)]
+    .filter(Boolean).join(' · ');
+}
+
+// Sending runs in the background on the server, so "Sending…" is re-checked a few times, then left alone
+const PENDING_CHECKS = 5;
+const PENDING_CHECK_MS = 4000;
 
 function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -55,6 +73,7 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const pendingChecksLeft = useRef(PENDING_CHECKS);
   const apartmentId = apartment.id;
   const unit = apartment.unitNumber ?? '';
 
@@ -63,6 +82,7 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
     setLoaded(null);
     setDialog(null);
     setActionError(null);
+    pendingChecksLeft.current = PENDING_CHECKS;
   }, [apartmentId]);
 
   useEffect(() => {
@@ -74,7 +94,7 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
     Promise.all([
       listVehicles(propertyId, apartmentId),
       listResidents(propertyId, apartmentId),
-      listAuthorizations(propertyId, apartmentId),   
+      listAuthorizations(propertyId, apartmentId),
       listVisitorPasses(propertyId, apartmentId),
     ])
       .then(([vehicles, residents, authorizations, passes]) => {
@@ -84,6 +104,16 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
 
     return () => { cancelled = true; };
   }, [propertyId, apartmentId, version]);
+
+  const hasPending = loaded?.residents.some((resident) => resident.credentialsStatus === 'PENDING') ?? false;
+  useEffect(() => {
+    if (!hasPending || pendingChecksLeft.current <= 0) return;
+    const timer = setTimeout(() => {
+      pendingChecksLeft.current -= 1;
+      onChanged();
+    }, PENDING_CHECK_MS);
+    return () => clearTimeout(timer);
+  }, [hasPending, loaded, onChanged]);
 
   if (!apartmentId) return null;
 
@@ -95,6 +125,12 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
   function done() {
     setDialog(null);
     onChanged();
+  }
+
+  // After a new email is on its way, "Sending…" gets checked again
+  function credentialsQueued() {
+    pendingChecksLeft.current = PENDING_CHECKS;
+    done();
   }
 
   // For one-click actions without a dialog: their error shows at the top of the panel
@@ -161,12 +197,23 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
           <Section title="Residents" note={plural(loaded.residents.length, 'account')}>
             {loaded.residents.length === 0 && <EmptyBox>No resident accounts.</EmptyBox>}
             {loaded.residents.map((resident) => (
-              <Card key={resident.id} title={resident.email ?? ''} subtitle={residentState(resident)} muted={!resident.active}
-                    action={resident.active
-                      ? <Button color="error" onClick={() => setDialog({ kind: 'deactivate', resident })}>Deactivate</Button>
+              <Card key={resident.id} title={resident.name || resident.email || ''} subtitle={residentDetails(resident)}
+                    muted={!resident.active}
+                    action={resident.active ? (
+                      <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        <Button onClick={() => setDialog({ kind: 'sendCredentials', resident })}>Send credentials</Button>
+                        <Button color="error" onClick={() => setDialog({ kind: 'deactivate', resident })}>Deactivate</Button>
+                      </Stack>
+                    ) : (
                       // Bringing an account back is harmless, so no "are you sure?"
-                      : <Button onClick={() => runNow(() => activateUser(resident.id!), "Couldn't reactivate. Try again")}>Reactivate</Button>} />
+                      <Button onClick={() => runNow(() => activateUser(resident.id!), "Couldn't reactivate. Try again")}>Reactivate</Button>
+                    )} />
             ))}
+            {!movedOut && (
+              <Box>
+                <Button variant="outlined" onClick={() => setDialog({ kind: 'addResident' })}>Add a resident</Button>
+              </Box>
+            )}
           </Section>
         </>
       )}
@@ -190,8 +237,24 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
         </ActionDialog>
       )}
 
+      {dialog?.kind === 'addResident' && (
+        <ResidentFormDialog unitNumber={unit} onClose={() => setDialog(null)} onSaved={credentialsQueued}
+                            onSave={(input) => createUser({ ...input, role: 'RESIDENT', propertyId, apartmentId })} />
+      )}
+
+      {dialog?.kind === 'sendCredentials' && (
+        <ActionDialog title={`Send credentials to ${dialog.resident.name || dialog.resident.email}?`} submitLabel="Send"
+                      onClose={() => setDialog(null)}
+                      onSubmit={async () => { await sendCredentials(dialog.resident.id!); credentialsQueued(); }}>
+          <Typography>
+            A new temporary password goes to <strong>{dialog.resident.email}</strong>. The password they use now stops
+            working, and they choose a new one when they sign in.
+          </Typography>
+        </ActionDialog>
+      )}
+
       {dialog?.kind === 'deactivate' && (
-        <ActionDialog title={`Deactivate ${dialog.resident.email}?`} submitLabel="Deactivate" destructive onClose={() => setDialog(null)}
+        <ActionDialog title={`Deactivate ${dialog.resident.name || dialog.resident.email}?`} submitLabel="Deactivate" destructive onClose={() => setDialog(null)}
                       onSubmit={async () => { await deactivateUser(dialog.resident.id!); done(); }}>
           <Typography>They can't sign in anymore. The apartment's cars and parking don't change. You can reactivate it later.</Typography>
         </ActionDialog>

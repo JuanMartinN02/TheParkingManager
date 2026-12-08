@@ -28,3 +28,8 @@ type CarParts = { year?: number; make?: string; model?: string };
 export function describeCar(car: CarParts): string {
   return [car.year, car.make, car.model].filter(Boolean).join(' ');
 }
+
+// The backend stores 10 digits ("7135550141"); people read "(713) 555-0141"
+export function formatPhone(digits: string): string {
+  return digits.length === 10 ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}` : digits;
+}
