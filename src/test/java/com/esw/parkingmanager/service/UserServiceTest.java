@@ -58,7 +58,7 @@ class UserServiceTest {
         savesWhatItGets();
 
         AppUser created = service.create(admin,
-                new CreateUserRequest("  New@Test.com ", GOOD_PASSWORD, RESIDENT, PROPERTY_A, APARTMENT_301));
+                request("  New@Test.com ", GOOD_PASSWORD, RESIDENT, PROPERTY_A, APARTMENT_301));
 
         assertThat(created.getEmail()).isEqualTo("new@test.com");
         assertThat(created.getProperty().getId()).isEqualTo(PROPERTY_A);
@@ -73,7 +73,7 @@ class UserServiceTest {
     void propertyAdminCannotCreateSuperAdmin() {
         AppUser admin = user(PROPERTY_ADMIN, PROPERTY_A);
         assertStatus(() -> service.create(admin,
-                new CreateUserRequest("x@test.com", GOOD_PASSWORD, SUPER_ADMIN, null, null)), HttpStatus.FORBIDDEN);
+                request("x@test.com", GOOD_PASSWORD, SUPER_ADMIN, null, null)), HttpStatus.FORBIDDEN);
         verify(userRepository, never()).save(any());
     }
 
@@ -81,7 +81,7 @@ class UserServiceTest {
     void propertyAdminCannotCreateResidentInAnotherProperty() {
         AppUser admin = user(PROPERTY_ADMIN, PROPERTY_A);
         assertStatus(() -> service.create(admin,
-                new CreateUserRequest("x@test.com", GOOD_PASSWORD, RESIDENT, PROPERTY_B, APARTMENT_301)), HttpStatus.FORBIDDEN);
+                request("x@test.com", GOOD_PASSWORD, RESIDENT, PROPERTY_B, APARTMENT_301)), HttpStatus.FORBIDDEN);
         verify(userRepository, never()).save(any());
     }
 
@@ -89,7 +89,7 @@ class UserServiceTest {
     void residentCannotCreateAnyone() {
         AppUser resident = user(RESIDENT, PROPERTY_A);
         assertStatus(() -> service.create(resident,
-                new CreateUserRequest("x@test.com", GOOD_PASSWORD, RESIDENT, PROPERTY_A, APARTMENT_301)), HttpStatus.FORBIDDEN);
+                request("x@test.com", GOOD_PASSWORD, RESIDENT, PROPERTY_A, APARTMENT_301)), HttpStatus.FORBIDDEN);
     }
 
     @Test
@@ -97,7 +97,7 @@ class UserServiceTest {
         AppUser superAdmin = user(SUPER_ADMIN, null);
         when(userRepository.existsByEmail(any())).thenReturn(false);
         assertStatus(() -> service.create(superAdmin,
-                new CreateUserRequest("op@test.com", GOOD_PASSWORD, TOWING_OPERATOR, PROPERTY_A, null)), HttpStatus.BAD_REQUEST);
+                request("op@test.com", GOOD_PASSWORD, TOWING_OPERATOR, PROPERTY_A, null)), HttpStatus.BAD_REQUEST);
         verify(userRepository, never()).save(any());
     }
 
@@ -106,7 +106,7 @@ class UserServiceTest {
         AppUser superAdmin = user(SUPER_ADMIN, null);
         when(userRepository.existsByEmail("taken@test.com")).thenReturn(true);
         assertStatus(() -> service.create(superAdmin,
-                new CreateUserRequest("Taken@test.com", GOOD_PASSWORD, TOWING_OPERATOR, null, null)), HttpStatus.CONFLICT);
+                request("Taken@test.com", GOOD_PASSWORD, TOWING_OPERATOR, null, null)), HttpStatus.CONFLICT);
     }
 
     @Test
@@ -114,7 +114,36 @@ class UserServiceTest {
         AppUser superAdmin = user(SUPER_ADMIN, null);
         when(userRepository.existsByEmail(any())).thenReturn(false);
         assertStatus(() -> service.create(superAdmin,
-                new CreateUserRequest("op@test.com", "short", TOWING_OPERATOR, null, null)), HttpStatus.BAD_REQUEST);
+                request("op@test.com", "short", TOWING_OPERATOR, null, null)), HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void createStoresTheNameTrimmedAndThePhoneAsDigits() {
+        AppUser superAdmin = user(SUPER_ADMIN, null);
+        when(userRepository.existsByEmail("op@test.com")).thenReturn(false);
+        savesWhatItGets();
+
+        AppUser created = service.create(superAdmin, new CreateUserRequest("op@test.com", "  Ana Lopez ",
+                "+1 (713) 555-0199", GOOD_PASSWORD, TOWING_OPERATOR, null, null));
+
+        assertThat(created.getName()).isEqualTo("Ana Lopez");
+        assertThat(created.getPhone()).isEqualTo("7135550199");
+    }
+
+    @Test
+    void blankNameIsRejected() {
+        AppUser superAdmin = user(SUPER_ADMIN, null);
+        assertStatus(() -> service.create(superAdmin, new CreateUserRequest("op@test.com", "   ",
+                null, GOOD_PASSWORD, TOWING_OPERATOR, null, null)), HttpStatus.BAD_REQUEST);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void phoneWithWrongDigitCountIsRejected() {
+        AppUser superAdmin = user(SUPER_ADMIN, null);
+        assertStatus(() -> service.create(superAdmin, new CreateUserRequest("op@test.com", "Ana Lopez",
+                "555-0199", GOOD_PASSWORD, TOWING_OPERATOR, null, null)), HttpStatus.BAD_REQUEST);
+        verify(userRepository, never()).save(any());
     }
 
     // ---------- Deactivating ----------
@@ -180,7 +209,7 @@ class UserServiceTest {
         when(apartmentService.getOne(PROPERTY_A, APARTMENT_301)).thenReturn(movedOut);
 
         assertStatus(() -> service.create(superAdmin,
-                        new CreateUserRequest("new@test.com", GOOD_PASSWORD, RESIDENT, PROPERTY_A, APARTMENT_301)),
+                        request("new@test.com", GOOD_PASSWORD, RESIDENT, PROPERTY_A, APARTMENT_301)),
                 HttpStatus.CONFLICT);
         verify(userRepository, never()).save(any());
     }
@@ -234,6 +263,11 @@ class UserServiceTest {
     }
 
     // ---------- Helpers ----------
+
+    // Tests that don't care about name or phone share these
+    private CreateUserRequest request(String email, String password, Role role, UUID propertyId, UUID apartmentId) {
+        return new CreateUserRequest(email, "Test Person", null, password, role, propertyId, apartmentId);
+    }
 
     // The fake save hands back the same object it receives, like the real one does
     private void savesWhatItGets() {

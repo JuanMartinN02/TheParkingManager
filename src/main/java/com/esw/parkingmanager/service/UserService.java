@@ -50,10 +50,19 @@ public class UserService {
         if (userRepository.existsByEmail(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists");
         }
+
+        String name = request.name() == null ? "" : request.name().trim();
+        if (name.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Name is required");
+        }
+        String phone = PhoneNormalizer.normalize(request.phone());
+
         PasswordPolicy.check(request.temporaryPassword());
 
         AppUser user = new AppUser();
         user.setEmail(email);
+        user.setName(name);
+        user.setPhone(phone);
         user.setPasswordHash(passwordEncoder.encode(request.temporaryPassword()));
         user.setRole(request.role());
         // Temporary password, so the user picks their own at first login

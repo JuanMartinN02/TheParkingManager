@@ -118,7 +118,7 @@ public class DevDataSeeder implements ApplicationRunner {
         Apartment apt303 = apartmentService.create(wp, new ApartmentRequest("303", 2, 1).toEntity());
         vehicleService.create(wp, apt303.getId(), new VehicleRequest("MVT-3030", "Kia", "Soul", 2016, "Green", null).toEntity());
         authorizationService.create(wp, apt303.getId(), new CreateAuthorizationRequest(spotId(spots, "B2"), null));
-        createUser(superAdmin, "resident303@westpark.test", Role.RESIDENT, wp, apt303.getId(), false);
+        createUser(superAdmin, "resident303@westpark.test", "Resident 303", null, Role.RESIDENT, wp, apt303.getId(), false);
         apartmentService.moveOut(wp, apt303.getId());
 
         // ---------- Bayou Lofts: proves a plate only counts in its own property ----------
@@ -128,18 +128,20 @@ public class DevDataSeeder implements ApplicationRunner {
         authorizationService.create(bayou.getId(), apt1A.getId(), new CreateAuthorizationRequest(null, null));
 
         // ---------- One account per role ----------
-        createUser(superAdmin, "operator@esw.test", Role.TOWING_OPERATOR, null, null, false);
-        createUser(superAdmin, "admin@westpark.test", Role.PROPERTY_ADMIN, wp, null, false);
-        createUser(superAdmin, "resident301@westpark.test", Role.RESIDENT, wp, apt301.getId(), false);
+        createUser(superAdmin, "operator@esw.test", "Demo Operator", "713-555-0101", Role.TOWING_OPERATOR, null, null, false);
+        createUser(superAdmin, "admin@westpark.test", "Westpark Admin", "713-555-0102", Role.PROPERTY_ADMIN, wp, null, false);
+        createUser(superAdmin, "resident301@westpark.test", "Resident 301", "(713) 555-0103", Role.RESIDENT, wp, apt301.getId(), false);
         // Keeps the temporary password, to test the forced change
-        createUser(superAdmin, "resident302@westpark.test", Role.RESIDENT, wp, apt302.getId(), true);
+        createUser(superAdmin, "resident302@westpark.test", "Resident 302", null, Role.RESIDENT, wp, apt302.getId(), true);
 
         log.info("Dev data created: Westpark Apartments + Bayou Lofts, 5 demo accounts (see DevDataSeeder)");
     }
 
-    private void createUser(AppUser creator, String email, Role role, UUID propertyId, UUID apartmentId,
-                            boolean keepTemporaryPassword) {
-        AppUser user = userService.create(creator, new CreateUserRequest(email, DEMO_PASSWORD, role, propertyId, apartmentId));
+    // 555-01xx numbers are reserved for fiction, so no real phone is ever in the repo
+    private void createUser(AppUser creator, String email, String name, String phone, Role role,
+                            UUID propertyId, UUID apartmentId, boolean keepTemporaryPassword) {
+        AppUser user = userService.create(creator,
+                new CreateUserRequest(email, name, phone, DEMO_PASSWORD, role, propertyId, apartmentId));
         if (!keepTemporaryPassword) {
             user.setMustChangePassword(false);
             userRepository.save(user);

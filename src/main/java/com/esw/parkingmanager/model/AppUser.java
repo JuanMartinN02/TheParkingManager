@@ -21,6 +21,14 @@ public class AppUser {
     @Column(nullable = false)
     private String passwordHash;
 
+    // Required for new accounts, but accounts made before this field have none
+    @Column(length = 100)
+    private String name;
+
+    // US number as 10 digits, e.g. 8329443175. Optional
+    @Column(length = 10)
+    private String phone;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;
@@ -83,4 +91,10 @@ public class AppUser {
 
     public boolean isMustChangePassword() { return mustChangePassword; }
     public void setMustChangePassword(boolean mustChangePassword) { this.mustChangePassword = mustChangePassword; }
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
 }

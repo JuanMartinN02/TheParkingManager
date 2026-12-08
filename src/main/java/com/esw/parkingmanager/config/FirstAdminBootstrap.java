@@ -55,6 +55,7 @@ public class FirstAdminBootstrap implements ApplicationRunner {
 
         AppUser admin = new AppUser();
         admin.setEmail(email);
+        admin.setName("Super admin");
         admin.setPasswordHash(passwordEncoder.encode(password));
         admin.setRole(Role.SUPER_ADMIN);
         // The owner picked this password, no need to force a change
