@@ -4,6 +4,7 @@ import com.esw.parkingmanager.dto.ApartmentRequest;
 import com.esw.parkingmanager.dto.CreateUserRequest;
 import com.esw.parkingmanager.dto.PropertyRequest;
 import com.esw.parkingmanager.dto.VehicleRequest;
+import com.esw.parkingmanager.dto.VisitorPassRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -83,6 +84,29 @@ class RequestValidationTest {
     // Records can't be changed after creation, so each test builds the one it needs
     private VehicleRequest vehicle(String make, Integer year) {
         return new VehicleRequest("ABC123", make, "Corolla", year, "White", null);
+    }
+
+    @Test
+    void visitorPassNeedsAPlate() {
+        assertThat(invalidFields(validator.validate(new VisitorPassRequest("  ", "Toyota", "Red")))).containsExactly("plate");
+    }
+
+    @Test
+    void visitorPassOnlyNeedsThePlate() {
+        assertThat(validator.validate(new VisitorPassRequest("ABC123", null, null))).isEmpty();
+    }
+
+    @Test
+    void visitorPassTextHasALimit() {
+        VisitorPassRequest request = new VisitorPassRequest("ABC123", "x".repeat(51), "Red");
+        assertThat(invalidFields(validator.validate(request))).containsExactly("make");
+    }
+
+    @Test
+    void emptyVisitorCarDetailsAreStoredAsNull() {
+        VisitorPass pass = new VisitorPassRequest("ABC123", " ", "").toEntity();
+        assertThat(pass.getMake()).isNull();
+        assertThat(pass.getColor()).isNull();
     }
 
     private <T> Set<String> invalidFields(Set<ConstraintViolation<T>> violations) {
