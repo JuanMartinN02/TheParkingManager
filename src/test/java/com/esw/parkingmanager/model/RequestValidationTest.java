@@ -5,10 +5,13 @@ import com.esw.parkingmanager.dto.CreateUserRequest;
 import com.esw.parkingmanager.dto.PropertyRequest;
 import com.esw.parkingmanager.dto.VehicleRequest;
 import com.esw.parkingmanager.dto.VisitorPassRequest;
+import com.esw.parkingmanager.dto.BulkApartmentRequest;
+
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
+import java.util.List;
 
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -66,6 +69,15 @@ class RequestValidationTest {
     void negativeLimitIsRejected() {
         ApartmentRequest request = new ApartmentRequest("301", -3, 2);
         assertThat(invalidFields(validator.validate(request))).containsExactly("maxVehicles");
+    }
+
+    @Test
+    void everyBulkApartmentRowIsValidated() {
+        BulkApartmentRequest request = new BulkApartmentRequest(List.of(
+                new ApartmentRequest("101", 1, 1),
+                new ApartmentRequest("102", -1, 1)));
+        // The path names the row, so the screen can say which line is wrong
+        assertThat(invalidFields(validator.validate(request))).containsExactly("apartments[1].maxVehicles");
     }
 
     @Test
