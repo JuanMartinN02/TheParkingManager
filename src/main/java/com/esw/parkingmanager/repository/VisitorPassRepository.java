@@ -4,6 +4,7 @@ import com.esw.parkingmanager.model.VisitorPass;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import java.util.Optional;
 
 import java.time.Instant;
 import java.util.List;
@@ -11,6 +12,9 @@ import java.util.UUID;
 
 // "Active" here = not cancelled AND expiresAt after now. Same rule as VisitorPass.isActiveAt: change both together
 public interface VisitorPassRepository extends JpaRepository<VisitorPass, UUID> {
+
+    // Find a pass and make sure it belongs to this apartment
+    Optional<VisitorPass> findByIdAndApartmentId(UUID id, UUID apartmentId);
 
     // For the plate check and the "one pass per plate" rule.
     // A List, not Optional: if two ever existed, the plate check must still answer instead of failing
