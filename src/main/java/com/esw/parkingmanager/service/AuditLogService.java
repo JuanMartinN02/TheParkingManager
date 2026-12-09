@@ -10,6 +10,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -17,6 +22,8 @@ import java.util.UUID;
 
 @Service
 public class AuditLogService {
+
+    public static final int PAGE_SIZE = 50;
 
     private final AuditLogRepository auditLogRepository;
     private final Clock clock;
@@ -40,6 +47,17 @@ public class AuditLogService {
 
         auditLogRepository.save(new AuditLog(Instant.now(clock), actor.getId(), actor.getUsername(), actor.getRole(),
                 propertyId, action, shorten(summary)));
+    }
+
+    // Newest first. No property = every property's changes, plus the accounts outside any property
+    public Slice<AuditLog> list(UUID propertyId, int page) {
+        if (page < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "page can't be negative");
+        }
+        Pageable pageable = PageRequest.of(page, PAGE_SIZE);
+        return propertyId == null
+                ? auditLogRepository.findAllByOrderByOccurredAtDesc(pageable)
+                : auditLogRepository.findByPropertyIdOrderByOccurredAtDesc(propertyId, pageable);
     }
 
     // From the session, not the database: AccessGuard already checked this user at the start of the request
