@@ -7,10 +7,11 @@ export function homeFor(me: Me): string {
       return '/lookup';
     case 'SUPER_ADMIN':
     case 'PROPERTY_ADMIN':
-      return '/admin';
+      // There's no /admin page: an unknown address sends people "home", which would point back here forever
+      return '/admin/apartments';
     case 'RESIDENT':
       return '/me';
     default:
-      return '/login';
+      return '/login';  
   }
 }

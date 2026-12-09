@@ -11,9 +11,10 @@ const placeNameStyle = { fontFamily: fonts.display, fontWeight: 600, fontSize: 1
 
 // A link shows up only once its screen exists. Operators and residents have one screen each, so no links
 const ADMIN_LINKS = [
-  { to: '/admin/apartments', label: 'Apartments' },
-  { to: '/admin/spots', label: 'Spots' },
-  { to: '/lookup', label: 'Plate check' },
+  { to: '/admin/apartments', label: 'Apartments', superAdminOnly: false },
+  { to: '/admin/spots', label: 'Spots', superAdminOnly: false },
+  { to: '/lookup', label: 'Plate check', superAdminOnly: false },
+  { to: '/admin/activity', label: 'Activity', superAdminOnly: true },
 ];
 
 // NavLink adds the "active" class on the current page
@@ -30,7 +31,8 @@ export function AppShell() {
 
   // Only people who work on several properties get a picker
   const canPick = properties.length > 1;
-  const links = me?.role === 'SUPER_ADMIN' || me?.role === 'PROPERTY_ADMIN' ? ADMIN_LINKS : [];
+  const isAdmin = me?.role === 'SUPER_ADMIN' || me?.role === 'PROPERTY_ADMIN';
+  const links = isAdmin ? ADMIN_LINKS.filter((link) => !link.superAdminOnly || me?.role === 'SUPER_ADMIN') : [];
   const nav = links.map((link) => (
     <Button key={link.to} component={NavLink} to={link.to} sx={navLinkStyle}>{link.label}</Button>
   ));
@@ -58,7 +60,7 @@ export function AppShell() {
           </Button>
         </Toolbar>
         {nav.length > 0 && (
-          <Box component="nav" aria-label="Main" sx={{ display: { xs: 'flex', md: 'none' }, gap: 0.5, px: 1.5, pb: 1 }}>{nav}</Box>
+          <Box component="nav" aria-label="Main" sx={{ display: { xs: 'flex', md: 'none' }, flexWrap: 'wrap', gap: 0.5, px: 1.5, pb: 1 }}>{nav}</Box>
         )}
       </AppBar>
 
