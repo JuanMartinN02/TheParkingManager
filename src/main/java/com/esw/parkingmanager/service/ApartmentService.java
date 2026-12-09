@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import com.esw.parkingmanager.model.VisitorPass;
 import com.esw.parkingmanager.repository.VisitorPassRepository;
+import com.esw.parkingmanager.model.AuditAction;
 
 import java.time.Instant;
 import java.time.Clock;
@@ -24,6 +25,8 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.ArrayList;
+import java.util.Objects;
 
 @Service
 public class ApartmentService {
@@ -33,18 +36,19 @@ public class ApartmentService {
     private final VehicleRepository vehicleRepository;
     private final ParkingAuthorizationRepository authorizationRepository;
     private final AppUserRepository userRepository;
+    // Same cap as bulk spots: big enough for any property, small enough for one request
+    private static final int MAX_BULK_APARTMENTS = 1000;
     // The repository, not VisitorPassService: that service already uses this one, and two services
     // that need each other is a circular dependency Spring refuses to start with
     private final VisitorPassRepository visitorPassRepository;
+    private final AuditLogService auditLog;
     private final Clock clock;
-    // Same cap as bulk spots: big enough for any property, small enough for one request
-    private static final int MAX_BULK_APARTMENTS = 1000;
 
     public ApartmentService(ApartmentRepository apartmentRepository,
                             PropertyRepository propertyRepository,
                             VehicleRepository vehicleRepository,
                             ParkingAuthorizationRepository authorizationRepository,
-                            AppUserRepository userRepository, VisitorPassRepository visitorPassRepository,
+                            AppUserRepository userRepository, VisitorPassRepository visitorPassRepository, AuditLogService auditLog,
                             Clock clock) {
         this.apartmentRepository = apartmentRepository;
         this.propertyRepository = propertyRepository;
@@ -52,6 +56,7 @@ public class ApartmentService {
         this.authorizationRepository = authorizationRepository;
         this.userRepository = userRepository;
         this.visitorPassRepository = visitorPassRepository;
+        this.auditLog = auditLog;
         this.clock = clock;
     }
 
@@ -68,7 +73,12 @@ public class ApartmentService {
 
         apartment.setUnitNumber(unitNumber);
         apartment.setProperty(property);
-        return apartmentRepository.save(apartment);
+        Apartment saved = apartmentRepository.save(apartment);
+
+        auditLog.record(AuditAction.APARTMENT_CREATED, propertyId, "Created unit " + unitNumber + " ("
+                + saved.getMaxVehicles() + " car(s), " + saved.getMaxVisitorPasses() + " visitor pass(es) allowed)");
+
+        return saved;
     }
 
     // All or nothing: one bad unit and none are created, so fixing the paste and sending it again is safe
@@ -107,7 +117,14 @@ public class ApartmentService {
         for (Apartment apartment : apartments) {
             apartment.setProperty(property);
         }
-        return apartmentRepository.saveAll(apartments);
+
+        List<Apartment> saved = apartmentRepository.saveAll(apartments);
+
+        // One record for the whole paste, not one per unit
+        auditLog.record(AuditAction.APARTMENTS_PASTED, propertyId,
+                "Pasted " + saved.size() + " apartment(s): " + String.join(", ", unitNumbers));
+
+        return saved;
     }
 
     public List<Apartment> list(UUID propertyId) {
@@ -135,6 +152,20 @@ public class ApartmentService {
                     "Apartment has " + currentVehicles + " vehicles. Remove some before lowering the limit to "
                             + changes.getMaxVehicles());
         }
+
+        // Written before the values change: the record says what each value was and what it became
+        List<String> edits = new ArrayList<>();
+        if (!unitNumber.equals(apartment.getUnitNumber())) {
+            edits.add("unit number " + apartment.getUnitNumber() + " → " + unitNumber);
+        }
+        if (!Objects.equals(changes.getMaxVehicles(), apartment.getMaxVehicles())) {
+            edits.add("max cars " + apartment.getMaxVehicles() + " → " + changes.getMaxVehicles());
+        }
+        if (!Objects.equals(changes.getMaxVisitorPasses(), apartment.getMaxVisitorPasses())) {
+            edits.add("max visitor passes " + apartment.getMaxVisitorPasses() + " → " + changes.getMaxVisitorPasses());
+        }
+        auditLog.record(AuditAction.APARTMENT_UPDATED, propertyId, "Edited unit " + apartment.getUnitNumber() + ": "
+                + (edits.isEmpty() ? "nothing changed" : String.join(", ", edits)));
 
         apartment.setUnitNumber(unitNumber);
         apartment.setMaxVehicles(changes.getMaxVehicles());
@@ -167,6 +198,10 @@ public class ApartmentService {
         apartment.setStatus(ApartmentStatus.MOVED_OUT);
         apartmentRepository.save(apartment);
 
+        auditLog.record(AuditAction.APARTMENT_MOVED_OUT, propertyId, "Moved out unit " + apartment.getUnitNumber()
+                + ": removed " + vehiclesRemoved + " car(s) and " + authorizationsRemoved + " parking item(s), deactivated "
+                + residents.size() + " account(s), cancelled " + passes.size() + " visitor pass(es)");
+
         return new MoveOutResponse(apartment.getUnitNumber(), authorizationsRemoved, vehiclesRemoved, residents.size(),
                 passes.size());
     }
@@ -178,6 +213,9 @@ public class ApartmentService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Apartment is already active");
         }
         apartment.setStatus(ApartmentStatus.ACTIVE);
+
+        auditLog.record(AuditAction.APARTMENT_MOVED_IN, propertyId, "Moved in unit " + apartment.getUnitNumber());
+
         return apartmentRepository.save(apartment);
     }
 

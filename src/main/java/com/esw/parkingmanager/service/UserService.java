@@ -1,17 +1,18 @@
 package com.esw.parkingmanager.service;
 
+import com.esw.parkingmanager.dto.BulkResidentRow;
 import com.esw.parkingmanager.dto.ChangePasswordRequest;
 import com.esw.parkingmanager.dto.CreateUserRequest;
 import com.esw.parkingmanager.model.Apartment;
 import com.esw.parkingmanager.model.ApartmentStatus;
 import com.esw.parkingmanager.model.AppUser;
+import com.esw.parkingmanager.model.AuditAction;
 import com.esw.parkingmanager.model.CredentialsStatus;
 import com.esw.parkingmanager.model.Role;
 import com.esw.parkingmanager.repository.AppUserRepository;
 import com.esw.parkingmanager.repository.PropertyRepository;
 import com.esw.parkingmanager.security.PasswordPolicy;
 import com.esw.parkingmanager.security.TemporaryPassword;
-import com.esw.parkingmanager.dto.BulkResidentRow;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -40,17 +41,20 @@ public class UserService {
     private final ApartmentService apartmentService;
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher eventPublisher;
+    private final AuditLogService auditLog;
 
     public UserService(AppUserRepository userRepository,
                        PropertyRepository propertyRepository,
                        ApartmentService apartmentService,
                        PasswordEncoder passwordEncoder,
-                       ApplicationEventPublisher eventPublisher) {
+                       ApplicationEventPublisher eventPublisher,
+                       AuditLogService auditLog) {
         this.userRepository = userRepository;
         this.propertyRepository = propertyRepository;
         this.apartmentService = apartmentService;
         this.passwordEncoder = passwordEncoder;
         this.eventPublisher = eventPublisher;
+        this.auditLog = auditLog;
     }
 
     @Transactional
@@ -114,7 +118,9 @@ public class UserService {
             }
         }
 
-        return issueCredentials(user);
+        AppUser saved = issueCredentials(user);
+        auditLog.record(AuditAction.ACCOUNT_CREATED, propertyIdOf(saved), "Created the account " + describe(saved));
+        return saved;
     }
 
     // All or nothing. Every problem in every row comes back at once, so the admin fixes the paste in one go
@@ -184,7 +190,10 @@ public class UserService {
         if (!errors.isEmpty()) {
             throw new InvalidRowsException("Some rows have problems. Nothing was created", errors);
         }
-        return residents.stream().map(this::issueCredentials).toList();
+        List<AppUser> created = residents.stream().map(this::issueCredentials).toList();
+        auditLog.record(AuditAction.RESIDENTS_PASTED, propertyId, "Pasted " + created.size() + " resident account(s): "
+                + String.join(", ", created.stream().map(r -> r.getApartment().getUnitNumber() + " " + r.getEmail()).toList()));
+        return created;
     }
 
     public List<AppUser> list(AppUser viewer) {
@@ -205,6 +214,7 @@ public class UserService {
         }
         checkCanManage(actor, target);
         target.setActive(false);
+        auditLog.record(AuditAction.ACCOUNT_DEACTIVATED, propertyIdOf(target), "Deactivated the account " + describe(target));
         return userRepository.save(target);
     }
 
@@ -218,6 +228,7 @@ public class UserService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The resident's apartment is moved out. Move it in first");
         }
         target.setActive(true);
+        auditLog.record(AuditAction.ACCOUNT_REACTIVATED, propertyIdOf(target), "Reactivated the account " + describe(target));
         return userRepository.save(target);
     }
 
@@ -229,7 +240,10 @@ public class UserService {
         if (!target.isActive()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Account is deactivated. Reactivate it first");
         }
-        return issueCredentials(target);
+        AppUser saved = issueCredentials(target);
+        auditLog.record(AuditAction.CREDENTIALS_SENT, propertyIdOf(saved),
+                "Sent new sign-in details to " + describe(saved) + ". Their old password stopped working");
+        return saved;
     }
 
     @Transactional
@@ -302,6 +316,22 @@ public class UserService {
         eventPublisher.publishEvent(new CredentialsIssuedEvent(
                 saved.getId(), saved.getEmail(), saved.getName(), temporaryPassword));
         return saved;
+    }
+
+    // "ana@test.com (resident of unit 301)", for the audit log
+    private String describe(AppUser user) {
+        String who = switch (user.getRole()) {
+            case SUPER_ADMIN -> "super admin";
+            case PROPERTY_ADMIN -> "property admin";
+            case TOWING_OPERATOR -> "tow operator";
+            case RESIDENT -> user.getApartment() == null ? "resident" : "resident of unit " + user.getApartment().getUnitNumber();
+        };
+        return user.getEmail() + " (" + who + ")";
+    }
+
+    // Operator and super admin accounts belong to no property
+    private UUID propertyIdOf(AppUser user) {
+        return user.getProperty() == null ? null : user.getProperty().getId();
     }
 
     private AppUser findUser(UUID userId) {
