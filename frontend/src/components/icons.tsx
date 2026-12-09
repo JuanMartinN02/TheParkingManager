@@ -1,6 +1,6 @@
 import { tokens } from '../theme/theme';
 
-// The three verdict icons. Each has its own shape, so the meaning survives glare and color blindness
+// Verdict icons. Each has its own shape, so the meaning survives glare and color blindness
 type IconProps = { size?: number };
 
 export function CheckIcon({ size = 34 }: IconProps) {
@@ -27,6 +27,16 @@ export function StopIcon({ size = 34 }: IconProps) {
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
       <path d="M7.2 1h9.6L23 7.2v9.6L16.8 23H7.2L1 16.8V7.2z" fill="#FFFFFF" />
       <path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke={tokens.stop} strokeWidth="2.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+// A ticket: visitor pass. Same green as Authorized, so the shape is what tells them apart
+export function TicketIcon({ size = 34 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M2 5h20v4.5a2.5 2.5 0 0 0 0 5V19H2v-4.5a2.5 2.5 0 0 0 0-5z" fill="#FFFFFF" />
+      <path d="M9 7.5v9" stroke={tokens.ok} strokeWidth="2" strokeDasharray="2 2" />
     </svg>
   );
 }

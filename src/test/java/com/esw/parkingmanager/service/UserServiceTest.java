@@ -5,12 +5,15 @@ import com.esw.parkingmanager.dto.CreateUserRequest;
 import com.esw.parkingmanager.model.*;
 import com.esw.parkingmanager.repository.AppUserRepository;
 import com.esw.parkingmanager.repository.PropertyRepository;
+import com.esw.parkingmanager.dto.BulkResidentRow;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -20,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.List;
+import java.util.ArrayList;
 
 import static com.esw.parkingmanager.model.Role.*;
 import static org.assertj.core.api.Assertions.*;
@@ -37,6 +41,7 @@ class UserServiceTest {
     @Mock private AppUserRepository userRepository;
     @Mock private PropertyRepository propertyRepository;
     @Mock private ApartmentService apartmentService;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     // Real BCrypt, not a fake: hashing is part of what's tested. Cost 4 keeps the tests fast
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
@@ -45,7 +50,7 @@ class UserServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UserService(userRepository, propertyRepository, apartmentService, passwordEncoder);
+        service = new UserService(userRepository, propertyRepository, apartmentService, passwordEncoder, eventPublisher);
     }
 
     // ---------- Creating users ----------
@@ -58,22 +63,26 @@ class UserServiceTest {
         savesWhatItGets();
 
         AppUser created = service.create(admin,
-                new CreateUserRequest("  New@Test.com ", GOOD_PASSWORD, RESIDENT, PROPERTY_A, APARTMENT_301));
+                request("  New@Test.com ", RESIDENT, PROPERTY_A, APARTMENT_301));
 
         assertThat(created.getEmail()).isEqualTo("new@test.com");
         assertThat(created.getProperty().getId()).isEqualTo(PROPERTY_A);
         assertThat(created.getApartment().getId()).isEqualTo(APARTMENT_301);
         assertThat(created.isMustChangePassword()).isTrue();
-        // Stored as a hash, and the hash still matches the original password
-        assertThat(created.getPasswordHash()).isNotEqualTo(GOOD_PASSWORD);
-        assertThat(passwordEncoder.matches(GOOD_PASSWORD, created.getPasswordHash())).isTrue();
+        assertThat(created.getCredentialsStatus()).isEqualTo(CredentialsStatus.PENDING);
+
+        // The email gets the plain password, the database only its hash
+        CredentialsIssuedEvent event = publishedEvent();
+        assertThat(event.email()).isEqualTo("new@test.com");
+        assertThat(created.getPasswordHash()).isNotEqualTo(event.temporaryPassword());
+        assertThat(passwordEncoder.matches(event.temporaryPassword(), created.getPasswordHash())).isTrue();
     }
 
     @Test
     void propertyAdminCannotCreateSuperAdmin() {
         AppUser admin = user(PROPERTY_ADMIN, PROPERTY_A);
         assertStatus(() -> service.create(admin,
-                new CreateUserRequest("x@test.com", GOOD_PASSWORD, SUPER_ADMIN, null, null)), HttpStatus.FORBIDDEN);
+                request("x@test.com", SUPER_ADMIN, null, null)), HttpStatus.FORBIDDEN);
         verify(userRepository, never()).save(any());
     }
 
@@ -81,7 +90,7 @@ class UserServiceTest {
     void propertyAdminCannotCreateResidentInAnotherProperty() {
         AppUser admin = user(PROPERTY_ADMIN, PROPERTY_A);
         assertStatus(() -> service.create(admin,
-                new CreateUserRequest("x@test.com", GOOD_PASSWORD, RESIDENT, PROPERTY_B, APARTMENT_301)), HttpStatus.FORBIDDEN);
+                request("x@test.com", RESIDENT, PROPERTY_B, APARTMENT_301)), HttpStatus.FORBIDDEN);
         verify(userRepository, never()).save(any());
     }
 
@@ -89,7 +98,7 @@ class UserServiceTest {
     void residentCannotCreateAnyone() {
         AppUser resident = user(RESIDENT, PROPERTY_A);
         assertStatus(() -> service.create(resident,
-                new CreateUserRequest("x@test.com", GOOD_PASSWORD, RESIDENT, PROPERTY_A, APARTMENT_301)), HttpStatus.FORBIDDEN);
+                request("x@test.com", RESIDENT, PROPERTY_A, APARTMENT_301)), HttpStatus.FORBIDDEN);
     }
 
     @Test
@@ -97,7 +106,7 @@ class UserServiceTest {
         AppUser superAdmin = user(SUPER_ADMIN, null);
         when(userRepository.existsByEmail(any())).thenReturn(false);
         assertStatus(() -> service.create(superAdmin,
-                new CreateUserRequest("op@test.com", GOOD_PASSWORD, TOWING_OPERATOR, PROPERTY_A, null)), HttpStatus.BAD_REQUEST);
+                request("op@test.com", TOWING_OPERATOR, PROPERTY_A, null)), HttpStatus.BAD_REQUEST);
         verify(userRepository, never()).save(any());
     }
 
@@ -106,15 +115,36 @@ class UserServiceTest {
         AppUser superAdmin = user(SUPER_ADMIN, null);
         when(userRepository.existsByEmail("taken@test.com")).thenReturn(true);
         assertStatus(() -> service.create(superAdmin,
-                new CreateUserRequest("Taken@test.com", GOOD_PASSWORD, TOWING_OPERATOR, null, null)), HttpStatus.CONFLICT);
+                request("Taken@test.com", TOWING_OPERATOR, null, null)), HttpStatus.CONFLICT);
     }
 
     @Test
-    void shortPasswordIsRejected() {
+    void createStoresTheNameTrimmedAndThePhoneAsDigits() {
         AppUser superAdmin = user(SUPER_ADMIN, null);
-        when(userRepository.existsByEmail(any())).thenReturn(false);
-        assertStatus(() -> service.create(superAdmin,
-                new CreateUserRequest("op@test.com", "short", TOWING_OPERATOR, null, null)), HttpStatus.BAD_REQUEST);
+        when(userRepository.existsByEmail("op@test.com")).thenReturn(false);
+        savesWhatItGets();
+
+        AppUser created = service.create(superAdmin, new CreateUserRequest("op@test.com", "  Ana Lopez ",
+                "+1 (713) 555-0199", TOWING_OPERATOR, null, null));
+
+        assertThat(created.getName()).isEqualTo("Ana Lopez");
+        assertThat(created.getPhone()).isEqualTo("7135550199");
+    }
+
+    @Test
+    void blankNameIsRejected() {
+        AppUser superAdmin = user(SUPER_ADMIN, null);
+        assertStatus(() -> service.create(superAdmin, new CreateUserRequest("op@test.com", "   ",
+                null, TOWING_OPERATOR, null, null)), HttpStatus.BAD_REQUEST);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void phoneWithWrongDigitCountIsRejected() {
+        AppUser superAdmin = user(SUPER_ADMIN, null);
+        assertStatus(() -> service.create(superAdmin, new CreateUserRequest("op@test.com", "Ana Lopez",
+                "555-0199", TOWING_OPERATOR, null, null)), HttpStatus.BAD_REQUEST);
+        verify(userRepository, never()).save(any());
     }
 
     // ---------- Deactivating ----------
@@ -146,6 +176,115 @@ class UserServiceTest {
         savesWhatItGets();
 
         assertThat(service.deactivate(admin, resident.getId()).isActive()).isFalse();
+    }
+
+    // ---------- Sending credentials ----------
+
+    @Test
+    void sendCredentialsReplacesThePasswordAndEmailsTheNewOne() {
+        AppUser admin = user(PROPERTY_ADMIN, PROPERTY_A);
+        AppUser resident = user(RESIDENT, PROPERTY_A);
+        resident.setPasswordHash(passwordEncoder.encode(GOOD_PASSWORD));
+        when(userRepository.findById(resident.getId())).thenReturn(Optional.of(resident));
+        savesWhatItGets();
+
+        service.sendCredentials(admin, resident.getId());
+
+        CredentialsIssuedEvent event = publishedEvent();
+        assertThat(event.userId()).isEqualTo(resident.getId());
+        assertThat(passwordEncoder.matches(event.temporaryPassword(), resident.getPasswordHash())).isTrue();
+        // The password the resident had stops working
+        assertThat(passwordEncoder.matches(GOOD_PASSWORD, resident.getPasswordHash())).isFalse();
+        assertThat(resident.isMustChangePassword()).isTrue();
+        assertThat(resident.getCredentialsStatus()).isEqualTo(CredentialsStatus.PENDING);
+    }
+
+    @Test
+    void deactivatedAccountGetsNoCredentials() {
+        AppUser admin = user(PROPERTY_ADMIN, PROPERTY_A);
+        AppUser resident = user(RESIDENT, PROPERTY_A);
+        resident.setActive(false);
+        when(userRepository.findById(resident.getId())).thenReturn(Optional.of(resident));
+
+        assertStatus(() -> service.sendCredentials(admin, resident.getId()), HttpStatus.CONFLICT);
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void propertyAdminCantSendCredentialsToAnotherPropertysResident() {
+        AppUser admin = user(PROPERTY_ADMIN, PROPERTY_A);
+        AppUser resident = user(RESIDENT, PROPERTY_B);
+        when(userRepository.findById(resident.getId())).thenReturn(Optional.of(resident));
+
+        assertStatus(() -> service.sendCredentials(admin, resident.getId()), HttpStatus.FORBIDDEN);
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+    }
+
+    // ---------- Bulk residents ----------
+
+    @Test
+    void bulkCreatesResidentsAndSendsEachTheirCredentials() {
+        Apartment unit301 = unit("301", ApartmentStatus.ACTIVE);
+        Apartment unit302 = unit("302", ApartmentStatus.ACTIVE);
+        when(propertyRepository.existsById(PROPERTY_A)).thenReturn(true);
+        when(apartmentService.list(PROPERTY_A)).thenReturn(List.of(unit301, unit302));
+        when(userRepository.findExistingEmails(any())).thenReturn(List.of());
+        savesWhatItGets();
+
+        List<AppUser> created = service.createResidentsBulk(PROPERTY_A, List.of(
+                new BulkResidentRow(" 301 ", " Ana Lopez ", "Ana@Test.com", "(713) 555-0141"),
+                new BulkResidentRow("302", "Ben Ortiz", "ben@test.com", null)));
+
+        assertThat(created).hasSize(2);
+        AppUser ana = created.get(0);
+        assertThat(ana.getRole()).isEqualTo(RESIDENT);
+        assertThat(ana.getApartment()).isSameAs(unit301);
+        assertThat(ana.getProperty().getId()).isEqualTo(PROPERTY_A);
+        assertThat(ana.getName()).isEqualTo("Ana Lopez");
+        assertThat(ana.getEmail()).isEqualTo("ana@test.com");
+        assertThat(ana.getPhone()).isEqualTo("7135550141");
+        assertThat(created.get(1).getApartment()).isSameAs(unit302);
+        // One email per new account
+        verify(eventPublisher, times(2)).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void bulkReportsEveryBadRowAndCreatesNobody() {
+        when(propertyRepository.existsById(PROPERTY_A)).thenReturn(true);
+        when(apartmentService.list(PROPERTY_A)).thenReturn(List.of(
+                unit("301", ApartmentStatus.ACTIVE), unit("303", ApartmentStatus.MOVED_OUT)));
+        when(userRepository.findExistingEmails(any())).thenReturn(List.of("taken@test.com"));
+
+        List<BulkResidentRow> rows = List.of(
+                new BulkResidentRow("999", "No Unit", "a@test.com", null),
+                new BulkResidentRow("301", "Taken Email", "Taken@test.com", null),
+                new BulkResidentRow("301", "Bad Phone", "b@test.com", "555-0199"),
+                new BulkResidentRow("301", "Fine Row", "same@test.com", null),
+                new BulkResidentRow("301", "Same Email", " SAME@test.com", null),
+                new BulkResidentRow("303", "Moved Out", "c@test.com", null));
+
+        assertThatThrownBy(() -> service.createResidentsBulk(PROPERTY_A, rows))
+                .isInstanceOfSatisfying(InvalidRowsException.class, e -> assertThat(e.getErrors()).containsOnlyKeys(
+                        "residents[0].unitNumber",
+                        "residents[1].email",
+                        "residents[2].phone",
+                        "residents[4].email",
+                        "residents[5].unitNumber"));
+        // Five bad rows and one good one: still nobody is created or emailed
+        verify(userRepository, never()).save(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void bulkResidentsHaveALimit() {
+        when(propertyRepository.existsById(PROPERTY_A)).thenReturn(true);
+        List<BulkResidentRow> tooMany = new ArrayList<>();
+        for (int i = 0; i < 301; i++) {
+            tooMany.add(new BulkResidentRow("301", "Resident " + i, "r" + i + "@test.com", null));
+        }
+
+        assertStatus(() -> service.createResidentsBulk(PROPERTY_A, tooMany), HttpStatus.BAD_REQUEST);
+        verify(apartmentService, never()).list(any());
     }
 
     // ---------- Changing password ----------
@@ -180,9 +319,10 @@ class UserServiceTest {
         when(apartmentService.getOne(PROPERTY_A, APARTMENT_301)).thenReturn(movedOut);
 
         assertStatus(() -> service.create(superAdmin,
-                        new CreateUserRequest("new@test.com", GOOD_PASSWORD, RESIDENT, PROPERTY_A, APARTMENT_301)),
+                        request("new@test.com", RESIDENT, PROPERTY_A, APARTMENT_301)),
                 HttpStatus.CONFLICT);
         verify(userRepository, never()).save(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     // ---------- Extra ------------
@@ -235,6 +375,18 @@ class UserServiceTest {
 
     // ---------- Helpers ----------
 
+    // Tests that don't care about name or phone share these
+    private CreateUserRequest request(String email, Role role, UUID propertyId, UUID apartmentId) {
+        return new CreateUserRequest(email, "Test Person", null, role, propertyId, apartmentId);
+    }
+
+    // The one event the service published
+    private CredentialsIssuedEvent publishedEvent() {
+        ArgumentCaptor<CredentialsIssuedEvent> captor = ArgumentCaptor.forClass(CredentialsIssuedEvent.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        return captor.getValue();
+    }
+
     // The fake save hands back the same object it receives, like the real one does
     private void savesWhatItGets() {
         when(userRepository.save(any(AppUser.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -255,6 +407,14 @@ class UserServiceTest {
             user.setProperty(property(propertyId));
         }
         return user;
+    }
+
+    // An apartment of PROPERTY_A as the property's apartment list returns it
+    private Apartment unit(String unitNumber, ApartmentStatus status) {
+        Apartment apartment = apartment(UUID.randomUUID(), PROPERTY_A);
+        apartment.setUnitNumber(unitNumber);
+        apartment.setStatus(status);
+        return apartment;
     }
 
     private Property property(UUID id) {

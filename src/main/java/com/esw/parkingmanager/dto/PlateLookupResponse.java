@@ -10,5 +10,7 @@ public record PlateLookupResponse(PlateStatus status,
                                   String unitNumber,
                                   VehicleSummary vehicle,
                                   List<AuthorizationSummary> authorizations,
+                                  // Only for VISITOR_PASS; null otherwise
+                                  VisitorPassSummary visitorPass,
                                   OffsetDateTime checkedAt) {
 }

@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Box, CircularProgress, Snackbar, useMediaQuery } from '@mui/material';
 import { ApiError } from '../../api/client';
-import { createApartment, getApartmentsOverview, type ApartmentOverview, type MoveOutResult } from '../../api/apartments';
+import {
+  createApartment, createApartmentsBulk, getApartmentsOverview, type ApartmentOverview, type MoveOutResult,
+} from '../../api/apartments';
+import { createResidentsBulk } from '../../api/users';
 import { useProperty } from '../../auth/PropertyContext';
 import { FormError } from '../../components/FormError';
 import { tokens } from '../../theme/theme';
@@ -9,10 +12,13 @@ import { ApartmentDetail } from './ApartmentDetail';
 import { ApartmentFormDialog } from './ApartmentFormDialog';
 import { ApartmentList } from './ApartmentList';
 import { filterRows, sortByUnit, type ApartmentFilter } from './apartmentRows';
+import { PasteApartmentsDialog } from './PasteApartmentsDialog';
+import { PasteResidentsDialog } from './PasteResidentsDialog';
 
 function moveOutSummary(result: MoveOutResult): string {
   return `Unit ${result.unitNumber} moved out: ${result.vehiclesRemoved ?? 0} car(s) and ${result.authorizationsRemoved ?? 0} ` +
-    `parking item(s) removed, ${result.accountsDeactivated ?? 0} account(s) deactivated.`;
+    `parking item(s) removed, ${result.accountsDeactivated ?? 0} account(s) deactivated, ` +
+    `${result.visitorPassesCancelled ?? 0} visitor pass(es) cancelled.`;
 }
 
 export function ApartmentsPage() {
@@ -27,6 +33,7 @@ export function ApartmentsPage() {
   // Goes up by one after every change; the list and the detail reload when it does
   const [version, setVersion] = useState(0);
   const [adding, setAdding] = useState(false);
+  const [pasting, setPasting] = useState<'apartments' | 'residents' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   // Same breakpoint as the design: below it the list and the detail take turns on screen
@@ -54,6 +61,9 @@ export function ApartmentsPage() {
   // Re-filtering only when its inputs change, not on every render
   const visibleRows = useMemo(() => filterRows(rows ?? [], filter, search), [rows, filter, search]);
   const selected = rows?.find((row) => row.id === selectedId) ?? null;
+  // What the paste dialogs check pasted units against
+  const existingUnits = useMemo(() => new Set((rows ?? []).map((row) => row.unitNumber ?? '')), [rows]);
+  const apartmentsByUnit = useMemo(() => new Map((rows ?? []).map((row) => [row.unitNumber ?? '', row])), [rows]);
   const reload = () => setVersion((v) => v + 1);
 
   if (propertyLoading) return <CircularProgress sx={{ display: 'block', mx: 'auto', mt: 6 }} />;
@@ -64,7 +74,8 @@ export function ApartmentsPage() {
   const list = (
     <ApartmentList rows={visibleRows} totalCount={rows.length} selectedId={selectedId} onSelect={setSelectedId}
                    search={search} onSearchChange={setSearch} filter={filter} onFilterChange={setFilter}
-                   onAdd={() => setAdding(true)} />
+                   onAdd={() => setAdding(true)} onPasteApartments={() => setPasting('apartments')}
+                   onPasteResidents={() => setPasting('residents')} />
   );
   const detail = selected && (
     <ApartmentDetail propertyId={propertyId} apartment={selected} version={version} onChanged={reload}
@@ -90,7 +101,27 @@ export function ApartmentsPage() {
                              onSaved={(saved) => { setAdding(false); reload(); setSelectedId(saved.id ?? null); }} />
       )}
 
-      {/* The move-out answer says what was removed, so nothing disappears without the admin knowing */}
+      {pasting === 'apartments' && (
+        <PasteApartmentsDialog existingUnits={existingUnits} onClose={() => setPasting(null)}
+                               onSave={(apartments) => createApartmentsBulk(propertyId, apartments)}
+                               onSaved={(created, skipped) => {
+                                 setPasting(null);
+                                 reload();
+                                 setNotice(`${created} apartment(s) created${skipped > 0 ? `, ${skipped} already existed` : ''}.`);
+                               }} />
+      )}
+
+      {pasting === 'residents' && (
+        <PasteResidentsDialog apartmentsByUnit={apartmentsByUnit} onClose={() => setPasting(null)}
+                              onSave={(residents) => createResidentsBulk(propertyId, residents)}
+                              onSaved={(created) => {
+                                setPasting(null);
+                                reload();
+                                setNotice(`${created} resident account(s) created. Each one gets an email with their sign-in details.`);
+                              }} />
+      )}
+
+      {/* Big actions (move-out, pastes) say what they did, so nothing changes without the admin knowing */}
       <Snackbar open={notice !== null} autoHideDuration={8000} onClose={() => setNotice(null)}
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
         <Alert severity="info" variant="filled" onClose={() => setNotice(null)}>{notice}</Alert>

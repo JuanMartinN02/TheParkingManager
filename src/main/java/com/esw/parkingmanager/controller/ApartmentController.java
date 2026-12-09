@@ -3,9 +3,13 @@ package com.esw.parkingmanager.controller;
 import com.esw.parkingmanager.dto.ApartmentOverview;
 import com.esw.parkingmanager.dto.ApartmentRequest;
 import com.esw.parkingmanager.dto.ApartmentResponse;
+import com.esw.parkingmanager.dto.BulkApartmentRequest;
 import com.esw.parkingmanager.dto.MoveOutResponse;
+import com.esw.parkingmanager.dto.UserResponse;
+import com.esw.parkingmanager.model.Apartment;
 import com.esw.parkingmanager.security.AccessGuard;
 import com.esw.parkingmanager.service.ApartmentService;
+import com.esw.parkingmanager.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -14,8 +18,6 @@ import java.util.List;
 import java.util.UUID;
 
 import static com.esw.parkingmanager.security.RoleGroups.*;
-import com.esw.parkingmanager.dto.UserResponse;
-import com.esw.parkingmanager.service.UserService;
 
 @RestController
 @RequestMapping("/properties/{propertyId}/apartments")
@@ -36,6 +38,20 @@ public class ApartmentController {
     public ApartmentResponse create(@PathVariable UUID propertyId, @Valid @RequestBody ApartmentRequest request) {
         access.checkProperty(propertyId, ADMINS);
         return ApartmentResponse.from(apartmentService.create(propertyId, request.toEntity()));
+    }
+
+    // Many apartments from one paste. The browser leaves out units that already exist
+    @PostMapping("/bulk")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<ApartmentResponse> createBulk(@PathVariable UUID propertyId,
+                                              @Valid @RequestBody BulkApartmentRequest request) {
+        access.checkProperty(propertyId, ADMINS);
+        List<Apartment> apartments = request.apartments().stream()
+                .map(ApartmentRequest::toEntity)
+                .toList();
+        return apartmentService.createBulk(propertyId, apartments).stream()
+                .map(ApartmentResponse::from)
+                .toList();
     }
 
     @GetMapping

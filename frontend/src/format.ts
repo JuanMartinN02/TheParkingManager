@@ -15,9 +15,21 @@ export function formatTime(isoDateTime: string): string {
     .format(new Date(isoDateTime));
 }
 
+// A moment with its day, like the end of a visitor pass: "Dec 9, 9:40 PM".
+// Passes often end tomorrow, so the time alone could make the driver think it already ended
+export function formatDateTime(isoDateTime: string): string {
+  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: APP_TIME_ZONE })
+    .format(new Date(isoDateTime));
+}
+
 type CarParts = { year?: number; make?: string; model?: string };
 
 // "2019 Toyota Corolla", skipping what wasn't recorded (cars from the old app may only have the make)
 export function describeCar(car: CarParts): string {
   return [car.year, car.make, car.model].filter(Boolean).join(' ');
+}
+
+// The backend stores 10 digits ("7135550141"); people read "(713) 555-0141"
+export function formatPhone(digits: string): string {
+  return digits.length === 10 ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}` : digits;
 }

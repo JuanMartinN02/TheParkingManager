@@ -13,6 +13,11 @@ import com.esw.parkingmanager.repository.ParkingAuthorizationRepository;
 import com.esw.parkingmanager.repository.ParkingSpotRepository;
 import com.esw.parkingmanager.repository.PropertyRepository;
 import com.esw.parkingmanager.repository.VehicleRepository;
+import com.esw.parkingmanager.dto.VisitorPassSummary;
+import com.esw.parkingmanager.model.VisitorPass;
+import com.esw.parkingmanager.repository.VisitorPassRepository;
+import java.time.Instant;
+import java.util.Comparator;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,16 +38,19 @@ public class PlateLookupService {
     private final ParkingAuthorizationRepository authorizationRepository;
     private final PropertyRepository propertyRepository;
     private final Clock clock;
+    private final VisitorPassRepository visitorPassRepository;
 
     public PlateLookupService(VehicleRepository vehicleRepository,
                               ParkingSpotRepository parkingSpotRepository,
                               ParkingAuthorizationRepository authorizationRepository,
                               PropertyRepository propertyRepository,
+                              VisitorPassRepository visitorPassRepository,
                               Clock clock) {
         this.vehicleRepository = vehicleRepository;
         this.parkingSpotRepository = parkingSpotRepository;
         this.authorizationRepository = authorizationRepository;
         this.propertyRepository = propertyRepository;
+        this.visitorPassRepository = visitorPassRepository;
         this.clock = clock;
     }
 
@@ -51,9 +59,11 @@ public class PlateLookupService {
     public PlateLookupResponse lookupPlate(UUID propertyId, String rawPlate) {
         checkPropertyExists(propertyId);
 
-        // One "now" for the whole check, in Houston time. The date comes from the same moment
+        // One "now" for the whole check, in Houston time. The date (for parking) and the exact moment
+        // (for visitor passes) both come from it, so the two checks can't disagree about when "now" is
         OffsetDateTime checkedAt = OffsetDateTime.now(clock);
         LocalDate today = checkedAt.toLocalDate();
+        Instant now = checkedAt.toInstant();
 
         // Same normalizer as on save, otherwise a registered car could come back UNKNOWN
         String plate = PlateNormalizer.normalize(rawPlate);
@@ -61,29 +71,40 @@ public class PlateLookupService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Plate is required");
         }
 
-        // Not registered in this property is a valid answer, not an error
-        Optional<Vehicle> found = vehicleRepository.findByPropertyIdAndPlate(propertyId, plate);
-        if (found.isEmpty()) {
-            return new PlateLookupResponse(PlateStatus.UNKNOWN, plate, null, null, List.of(), checkedAt);
+        // The order below IS the rule: if anything covers the car, the answer must say so.
+        // A false "not covered" is the costly mistake (a wrongful tow)
+        Vehicle vehicle = vehicleRepository.findByPropertyIdAndPlate(propertyId, plate).orElse(null);
+
+        // 1. A resident car with active parking. Permits AND reserved spots both count here
+        if (vehicle != null) {
+            List<AuthorizationSummary> authorizations = authorizationRepository
+                    .findActiveForApartment(vehicle.getApartment().getId(), today)
+                    .stream()
+                    .map(AuthorizationSummary::from)
+                    .toList();
+            if (!authorizations.isEmpty()) {
+                return new PlateLookupResponse(PlateStatus.RESIDENT_AUTHORIZED, plate, vehicle.getApartment().getUnitNumber(),
+                        VehicleSummary.from(vehicle), authorizations, null, checkedAt);
+            }
         }
 
-        Vehicle vehicle = found.get();
-        Apartment apartment = vehicle.getApartment();
+        // 2. An active visitor pass. Checked BEFORE "registered": a pass covers even a resident car whose parking ran out
+        Optional<VisitorPass> pass = visitorPassRepository.findActiveForPlate(propertyId, plate, now).stream()
+                // There should be one at most. If a race made two, the later end is the real coverage
+                .max(Comparator.comparing(VisitorPass::getExpiresAt));
+        if (pass.isPresent()) {
+            return new PlateLookupResponse(PlateStatus.VISITOR_PASS, plate, pass.get().getApartment().getUnitNumber(),
+                    null, List.of(), VisitorPassSummary.from(pass.get()), checkedAt);
+        }
 
-        // Permits AND reserved spots both count here
-        List<AuthorizationSummary> authorizations = authorizationRepository
-                .findActiveForApartment(apartment.getId(), today)
-                .stream()
-                .map(AuthorizationSummary::from)
-                .toList();
+        // 3. A known car with nothing active: the dangerous case
+        if (vehicle != null) {
+            return new PlateLookupResponse(PlateStatus.RESIDENT_REGISTERED, plate, vehicle.getApartment().getUnitNumber(),
+                    VehicleSummary.from(vehicle), List.of(), null, checkedAt);
+        }
 
-        // A known car with no active authorization is a dangerous case
-        PlateStatus status = authorizations.isEmpty()
-                ? PlateStatus.RESIDENT_REGISTERED
-                : PlateStatus.RESIDENT_AUTHORIZED;
-
-        return new PlateLookupResponse(status, plate, apartment.getUnitNumber(),
-                VehicleSummary.from(vehicle), authorizations, checkedAt);
+        // 4. Not registered in this property is a valid answer, not an error
+        return new PlateLookupResponse(PlateStatus.UNKNOWN, plate, null, null, List.of(), null, checkedAt);
     }
 
     @Transactional(readOnly = true)

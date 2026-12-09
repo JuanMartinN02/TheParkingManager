@@ -12,13 +12,18 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import com.esw.parkingmanager.model.VisitorPass;
+import com.esw.parkingmanager.repository.VisitorPassRepository;
 
+import java.time.Instant;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 @Service
 public class ApartmentService {
@@ -28,19 +33,25 @@ public class ApartmentService {
     private final VehicleRepository vehicleRepository;
     private final ParkingAuthorizationRepository authorizationRepository;
     private final AppUserRepository userRepository;
+    // The repository, not VisitorPassService: that service already uses this one, and two services
+    // that need each other is a circular dependency Spring refuses to start with
+    private final VisitorPassRepository visitorPassRepository;
     private final Clock clock;
+    // Same cap as bulk spots: big enough for any property, small enough for one request
+    private static final int MAX_BULK_APARTMENTS = 1000;
 
     public ApartmentService(ApartmentRepository apartmentRepository,
                             PropertyRepository propertyRepository,
                             VehicleRepository vehicleRepository,
                             ParkingAuthorizationRepository authorizationRepository,
-                            AppUserRepository userRepository,
+                            AppUserRepository userRepository, VisitorPassRepository visitorPassRepository,
                             Clock clock) {
         this.apartmentRepository = apartmentRepository;
         this.propertyRepository = propertyRepository;
         this.vehicleRepository = vehicleRepository;
         this.authorizationRepository = authorizationRepository;
         this.userRepository = userRepository;
+        this.visitorPassRepository = visitorPassRepository;
         this.clock = clock;
     }
 
@@ -58,6 +69,45 @@ public class ApartmentService {
         apartment.setUnitNumber(unitNumber);
         apartment.setProperty(property);
         return apartmentRepository.save(apartment);
+    }
+
+    // All or nothing: one bad unit and none are created, so fixing the paste and sending it again is safe
+    @Transactional
+    public List<Apartment> createBulk(UUID propertyId, List<Apartment> apartments) {
+        Property property = propertyRepository.findById(propertyId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Property not found"));
+
+        if (apartments == null || apartments.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No apartments provided");
+        }
+        if (apartments.size() > MAX_BULK_APARTMENTS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Too many apartments: " + apartments.size() + " (max " + MAX_BULK_APARTMENTS + ")");
+        }
+
+        // The same unit twice in one paste is a copy mistake, and the second would fail anyway
+        Set<String> unitNumbers = new LinkedHashSet<>();
+        Set<String> repeated = new LinkedHashSet<>();
+        for (Apartment apartment : apartments) {
+            String unitNumber = apartment.getUnitNumber().trim();
+            apartment.setUnitNumber(unitNumber);
+            if (!unitNumbers.add(unitNumber)) {
+                repeated.add(unitNumber);
+            }
+        }
+        if (!repeated.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Units repeated in the list: " + repeated);
+        }
+
+        List<String> existing = apartmentRepository.findExistingUnitNumbers(propertyId, unitNumbers);
+        if (!existing.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Units already exist in this property: " + existing);
+        }
+
+        for (Apartment apartment : apartments) {
+            apartment.setProperty(property);
+        }
+        return apartmentRepository.saveAll(apartments);
     }
 
     public List<Apartment> list(UUID propertyId) {
@@ -108,10 +158,17 @@ public class ApartmentService {
         residents.forEach(resident -> resident.setActive(false));
         userRepository.saveAll(residents);
 
+        // Visitors of someone who left aren't covered anymore. Cancelled, not deleted: the record stays
+        Instant now = Instant.now(clock);
+        List<VisitorPass> passes = visitorPassRepository.findActiveForApartment(apartmentId, now);
+        passes.forEach(pass -> pass.setCancelledAt(now));
+        visitorPassRepository.saveAll(passes);
+
         apartment.setStatus(ApartmentStatus.MOVED_OUT);
         apartmentRepository.save(apartment);
 
-        return new MoveOutResponse(apartment.getUnitNumber(), authorizationsRemoved, vehiclesRemoved, residents.size());
+        return new MoveOutResponse(apartment.getUnitNumber(), authorizationsRemoved, vehiclesRemoved, residents.size(),
+                passes.size());
     }
 
     @Transactional

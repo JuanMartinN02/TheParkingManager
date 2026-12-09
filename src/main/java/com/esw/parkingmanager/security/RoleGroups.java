@@ -27,6 +27,10 @@ public final class RoleGroups {
     // Register and remove cars. Residents do this for their own apartment
     public static final Set<Role> VEHICLE_EDITORS = Set.of(SUPER_ADMIN, PROPERTY_ADMIN, RESIDENT);
 
+    // Create, see and cancel visitor passes. Residents for their own apartment, admins for residents who call in.
+    // Same roles as VEHICLE_EDITORS today, but a separate name: the two rules can change apart
+    public static final Set<Role> VISITOR_PASS_ISSUERS = Set.of(SUPER_ADMIN, PROPERTY_ADMIN, RESIDENT);
+
     // Still limited by property and apartment in AccessGuard
     public static final Set<Role> EVERYONE = Set.of(Role.values());
 

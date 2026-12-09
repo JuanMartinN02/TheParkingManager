@@ -11,6 +11,8 @@ export type VehicleInput = components['schemas']['VehicleRequest'];
 export type MoveOutResult = components['schemas']['MoveOutResponse'];
 export type Authorization = components['schemas']['AuthorizationResponse'];
 export type AuthorizationInput = components['schemas']['CreateAuthorizationRequest'];
+export type VisitorPass = components['schemas']['VisitorPassResponse'];
+export type VisitorPassInput = components['schemas']['VisitorPassRequest'];
 
 const base = (propertyId: string) => `/properties/${propertyId}/apartments`;
 
@@ -20,6 +22,11 @@ export function getApartmentsOverview(propertyId: string): Promise<ApartmentOver
 
 export function createApartment(propertyId: string, input: ApartmentInput): Promise<Apartment> {
   return api.post<Apartment>(base(propertyId), input);
+}
+
+// All or nothing: if one is refused, none is created
+export function createApartmentsBulk(propertyId: string, apartments: ApartmentInput[]): Promise<Apartment[]> {
+  return api.post<Apartment[]>(`${base(propertyId)}/bulk`, { apartments });
 }
 
 export function updateApartment(propertyId: string, apartmentId: string, input: ApartmentInput): Promise<Apartment> {
@@ -66,4 +73,18 @@ export function renewAuthorization(propertyId: string, apartmentId: string, auth
 
 export function removeAuthorization(propertyId: string, apartmentId: string, authorizationId: string): Promise<void> {
   return api.delete<void>(`${base(propertyId)}/${apartmentId}/authorizations/${authorizationId}`);
+}
+
+// Only the passes that cover a car right now
+export function listVisitorPasses(propertyId: string, apartmentId: string): Promise<VisitorPass[]> {
+  return api.get<VisitorPass[]>(`${base(propertyId)}/${apartmentId}/visitor-passes`);
+}
+
+export function createVisitorPass(propertyId: string, apartmentId: string, input: VisitorPassInput): Promise<VisitorPass> {
+  return api.post<VisitorPass>(`${base(propertyId)}/${apartmentId}/visitor-passes`, input);
+}
+
+// A POST, not a DELETE: the pass is kept with the moment it was cancelled
+export function cancelVisitorPass(propertyId: string, apartmentId: string, passId: string): Promise<VisitorPass> {
+  return api.post<VisitorPass>(`${base(propertyId)}/${apartmentId}/visitor-passes/${passId}/cancel`);
 }

@@ -1,13 +1,14 @@
 import { Box, Typography } from '@mui/material';
 import { fonts, tokens } from '../theme/theme';
-import { CheckIcon, StopIcon, WarningIcon } from './icons';
+import { CheckIcon, StopIcon, WarningIcon, TicketIcon } from './icons';
 
-export type Verdict = 'authorized' | 'noPermit' | 'notRegistered';
+export type Verdict = 'authorized' | 'visitor' | 'noPermit' | 'notRegistered';
 
 const looks = {
   authorized: { background: tokens.ok, color: '#FFFFFF', title: 'Authorized', icon: <CheckIcon /> },
   noPermit: { background: tokens.hazard, color: tokens.onHazard, title: 'No active permit', icon: <WarningIcon /> },
   notRegistered: { background: tokens.stop, color: '#FFFFFF', title: 'Not registered', icon: <StopIcon /> },
+  visitor: { background: tokens.ok, color: '#FFFFFF', title: 'Visitor pass', icon: <TicketIcon /> },
 };
 
 // Hazard tape exists only here, only for the case where towing could be a mistake

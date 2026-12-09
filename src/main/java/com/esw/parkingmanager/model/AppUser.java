@@ -2,6 +2,7 @@ package com.esw.parkingmanager.model;
 
 import jakarta.persistence.*;
 
+import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -20,6 +21,14 @@ public class AppUser {
     // Never the real password, only its BCrypt hash
     @Column(nullable = false)
     private String passwordHash;
+
+    // Required for new accounts, but accounts made before this field have none
+    @Column(length = 100)
+    private String name;
+
+    // US number as 10 digits, e.g. 8329443175. Optional
+    @Column(length = 10)
+    private String phone;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -45,6 +54,12 @@ public class AppUser {
     // True when someone else set a temporary password for this account
     @Column(nullable = false)
     private boolean mustChangePassword = true;
+
+    // Null when the password was set directly (first admin, demo accounts): no email involved
+    @Enumerated(EnumType.STRING)
+    private CredentialsStatus credentialsStatus;
+
+    private Instant credentialsSentAt;
 
     public AppUser() {
     }
@@ -83,4 +98,16 @@ public class AppUser {
 
     public boolean isMustChangePassword() { return mustChangePassword; }
     public void setMustChangePassword(boolean mustChangePassword) { this.mustChangePassword = mustChangePassword; }
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
+
+    public CredentialsStatus getCredentialsStatus() { return credentialsStatus; }
+    public void setCredentialsStatus(CredentialsStatus credentialsStatus) { this.credentialsStatus = credentialsStatus; }
+
+    public Instant getCredentialsSentAt() { return credentialsSentAt; }
+    public void setCredentialsSentAt(Instant credentialsSentAt) { this.credentialsSentAt = credentialsSentAt; }
 }

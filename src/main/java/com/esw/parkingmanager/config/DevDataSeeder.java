@@ -2,7 +2,6 @@ package com.esw.parkingmanager.config;
 
 import com.esw.parkingmanager.dto.ApartmentRequest;
 import com.esw.parkingmanager.dto.CreateAuthorizationRequest;
-import com.esw.parkingmanager.dto.CreateUserRequest;
 import com.esw.parkingmanager.dto.PropertyRequest;
 import com.esw.parkingmanager.dto.VehicleRequest;
 import com.esw.parkingmanager.model.Apartment;
@@ -15,7 +14,7 @@ import com.esw.parkingmanager.repository.PropertyRepository;
 import com.esw.parkingmanager.service.ApartmentService;
 import com.esw.parkingmanager.service.ParkingAuthorizationService;
 import com.esw.parkingmanager.service.ParkingSpotService;
-import com.esw.parkingmanager.service.UserService;
+import com.esw.parkingmanager.service.PhoneNormalizer;
 import com.esw.parkingmanager.service.VehicleService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +22,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,7 +48,7 @@ public class DevDataSeeder implements ApplicationRunner {
     private final VehicleService vehicleService;
     private final ParkingSpotService parkingSpotService;
     private final ParkingAuthorizationService authorizationService;
-    private final UserService userService;
+    private final PasswordEncoder passwordEncoder;
     private final Clock clock;
 
     public DevDataSeeder(PropertyRepository propertyRepository,
@@ -57,7 +57,7 @@ public class DevDataSeeder implements ApplicationRunner {
                          VehicleService vehicleService,
                          ParkingSpotService parkingSpotService,
                          ParkingAuthorizationService authorizationService,
-                         UserService userService,
+                         PasswordEncoder passwordEncoder,
                          Clock clock) {
         this.propertyRepository = propertyRepository;
         this.userRepository = userRepository;
@@ -65,7 +65,7 @@ public class DevDataSeeder implements ApplicationRunner {
         this.vehicleService = vehicleService;
         this.parkingSpotService = parkingSpotService;
         this.authorizationService = authorizationService;
-        this.userService = userService;
+        this.passwordEncoder = passwordEncoder;
         this.clock = clock;
     }
 
@@ -78,9 +78,10 @@ public class DevDataSeeder implements ApplicationRunner {
             return;
         }
 
-        AppUser superAdmin = userRepository.findFirstByRole(Role.SUPER_ADMIN)
-                .orElseThrow(() -> new IllegalStateException(
-                        "Dev data needs the first SUPER_ADMIN. Set FIRST_ADMIN_EMAIL and FIRST_ADMIN_PASSWORD"));
+        if (!userRepository.existsByRole(Role.SUPER_ADMIN)) {
+            throw new IllegalStateException(
+                    "Dev data needs the first SUPER_ADMIN. Set FIRST_ADMIN_EMAIL and FIRST_ADMIN_PASSWORD");
+        }
         LocalDate today = LocalDate.now(clock);
 
         // ---------- Westpark: one apartment per plate check verdict ----------
@@ -118,7 +119,7 @@ public class DevDataSeeder implements ApplicationRunner {
         Apartment apt303 = apartmentService.create(wp, new ApartmentRequest("303", 2, 1).toEntity());
         vehicleService.create(wp, apt303.getId(), new VehicleRequest("MVT-3030", "Kia", "Soul", 2016, "Green", null).toEntity());
         authorizationService.create(wp, apt303.getId(), new CreateAuthorizationRequest(spotId(spots, "B2"), null));
-        createUser(superAdmin, "resident303@westpark.test", Role.RESIDENT, wp, apt303.getId(), false);
+        createUser("resident303@westpark.test", "Resident 303", null, Role.RESIDENT, westpark, apt303, false);
         apartmentService.moveOut(wp, apt303.getId());
 
         // ---------- Bayou Lofts: proves a plate only counts in its own property ----------
@@ -128,22 +129,29 @@ public class DevDataSeeder implements ApplicationRunner {
         authorizationService.create(bayou.getId(), apt1A.getId(), new CreateAuthorizationRequest(null, null));
 
         // ---------- One account per role ----------
-        createUser(superAdmin, "operator@esw.test", Role.TOWING_OPERATOR, null, null, false);
-        createUser(superAdmin, "admin@westpark.test", Role.PROPERTY_ADMIN, wp, null, false);
-        createUser(superAdmin, "resident301@westpark.test", Role.RESIDENT, wp, apt301.getId(), false);
+        createUser("operator@esw.test", "Demo Operator", "713-555-0101", Role.TOWING_OPERATOR, null, null, false);
+        createUser("admin@westpark.test", "Westpark Admin", "713-555-0102", Role.PROPERTY_ADMIN, westpark, null, false);
+        createUser("resident301@westpark.test", "Resident 301", "(713) 555-0103", Role.RESIDENT, westpark, apt301, false);
         // Keeps the temporary password, to test the forced change
-        createUser(superAdmin, "resident302@westpark.test", Role.RESIDENT, wp, apt302.getId(), true);
+        createUser("resident302@westpark.test", "Resident 302", null, Role.RESIDENT, westpark, apt302, true);
 
         log.info("Dev data created: Westpark Apartments + Bayou Lofts, 5 demo accounts (see DevDataSeeder)");
     }
 
-    private void createUser(AppUser creator, String email, Role role, UUID propertyId, UUID apartmentId,
-                            boolean keepTemporaryPassword) {
-        AppUser user = userService.create(creator, new CreateUserRequest(email, DEMO_PASSWORD, role, propertyId, apartmentId));
-        if (!keepTemporaryPassword) {
-            user.setMustChangePassword(false);
-            userRepository.save(user);
-        }
+    // Built directly, not through UserService: that one emails a random password, demo accounts need a known one.
+    // 555-01xx numbers are reserved for fiction, so no real phone is ever in the repo
+    private void createUser(String email, String name, String phone, Role role,
+                            Property property, Apartment apartment, boolean keepTemporaryPassword) {
+        AppUser user = new AppUser();
+        user.setEmail(email);
+        user.setName(name);
+        user.setPhone(PhoneNormalizer.normalize(phone));
+        user.setRole(role);
+        user.setProperty(property);
+        user.setApartment(apartment);
+        user.setPasswordHash(passwordEncoder.encode(DEMO_PASSWORD));
+        user.setMustChangePassword(keepTemporaryPassword);
+        userRepository.save(user);
     }
 
     private UUID spotId(List<ParkingSpot> spots, String label) {

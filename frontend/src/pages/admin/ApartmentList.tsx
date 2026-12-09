@@ -14,6 +14,8 @@ type Props = {
   filter: ApartmentFilter;
   onFilterChange: (value: ApartmentFilter) => void;
   onAdd: () => void;
+  onPasteApartments: () => void;
+  onPasteResidents: () => void;
 };
 
 function parkingText(row: ApartmentOverview): string[] {
@@ -22,12 +24,18 @@ function parkingText(row: ApartmentOverview): string[] {
   return parking.length === 0 ? ['Nothing active'] : parking.map(describeParking);
 }
 
-export function ApartmentList({ rows, totalCount, selectedId, onSelect, search, onSearchChange, filter, onFilterChange, onAdd }: Props) {
+export function ApartmentList({
+  rows, totalCount, selectedId, onSelect, search, onSearchChange, filter, onFilterChange, onAdd, onPasteApartments, onPasteResidents,
+}: Props) {
   return (
     <>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
+      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
         <Typography variant="h1">Apartments</Typography>
-        <Button variant="contained" onClick={onAdd}>Add apartment</Button>
+        <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap' }}>
+          <Button variant="outlined" onClick={onPasteApartments}>Paste apartments</Button>
+          <Button variant="outlined" onClick={onPasteResidents}>Paste residents</Button>
+          <Button variant="contained" onClick={onAdd}>Add apartment</Button>
+        </Stack>
       </Stack>
 
       <Stack direction="row" spacing={1.25} sx={{ mt: 2, mb: 1.25 }}>

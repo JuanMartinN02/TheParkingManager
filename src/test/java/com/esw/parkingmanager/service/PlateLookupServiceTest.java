@@ -14,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import com.esw.parkingmanager.repository.VisitorPassRepository;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -22,6 +23,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -33,7 +35,8 @@ import static org.mockito.Mockito.*;
 class PlateLookupServiceTest {
 
     // 03:00 UTC on Jan 1 is still 21:00 on Dec 31 in Houston, so every test also proves the Houston date is used
-    private static final Clock CLOCK = Clock.fixed(Instant.parse("2027-01-01T03:00:00Z"), ZoneId.of("America/Chicago"));
+    private static final Instant NOW = Instant.parse("2027-01-01T03:00:00Z");
+    private static final Clock CLOCK = Clock.fixed(NOW, ZoneId.of("America/Chicago"));
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 31);
     private static final UUID PROPERTY_ID = UUID.randomUUID();
 
@@ -41,13 +44,14 @@ class PlateLookupServiceTest {
     @Mock private ParkingSpotRepository parkingSpotRepository;
     @Mock private ParkingAuthorizationRepository authorizationRepository;
     @Mock private PropertyRepository propertyRepository;
+    @Mock private VisitorPassRepository visitorPassRepository;
 
     private PlateLookupService service;
 
     @BeforeEach
     void setUp() {
         service = new PlateLookupService(vehicleRepository, parkingSpotRepository,
-                authorizationRepository, propertyRepository, CLOCK);
+                authorizationRepository, propertyRepository, visitorPassRepository, CLOCK);
     }
 
     // ---------- Plate lookup ----------
@@ -152,7 +156,62 @@ class PlateLookupServiceTest {
         assertThatThrownBy(() -> service.lookupPlate(PROPERTY_ID, "AUTH001"))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
-        verifyNoInteractions(vehicleRepository);
+        verifyNoInteractions(vehicleRepository, visitorPassRepository);
+    }
+
+    // ---------- Visitor passes ----------
+
+    @Test
+    void unknownCarWithAnActivePassIsAVisitor() {
+        propertyExists();
+        activePassesAre("VIS123", pass("302", NOW.plus(Duration.ofHours(5))));
+
+        // Typed messy: the pass search must use the normalized plate too
+        PlateLookupResponse response = service.lookupPlate(PROPERTY_ID, "vis-123");
+
+        assertThat(response.status()).isEqualTo(PlateStatus.VISITOR_PASS);
+        assertThat(response.unitNumber()).isEqualTo("302");
+        assertThat(response.visitorPass().expiresAt()).isEqualTo(NOW.plus(Duration.ofHours(5)));
+        assertThat(response.visitorPass().make()).isEqualTo("Kia");
+        assertThat(response.vehicle()).isNull();
+    }
+
+    @Test
+    void residentCarWithParkingStaysAuthorizedAndPassesAreNotEvenChecked() {
+        propertyExists();
+        Apartment apartment = apartment("301");
+        carIsRegistered(apartment, "AUTH001");
+        activeAuthorizationsAre(permit(apartment, null));
+
+        assertThat(service.lookupPlate(PROPERTY_ID, "AUTH001").status()).isEqualTo(PlateStatus.RESIDENT_AUTHORIZED);
+        verifyNoInteractions(visitorPassRepository);
+    }
+
+    @Test
+    void residentCarWithoutParkingButWithAPassIsAVisitor() {
+        // Rule 5 normally stops this, but a car can be registered after its pass was made
+        propertyExists();
+        Apartment apartment = apartment("303");
+        carIsRegistered(apartment, "REG003");
+        activeAuthorizationsAre();
+        activePassesAre("REG003", pass("305", NOW.plus(Duration.ofHours(2))));
+
+        PlateLookupResponse response = service.lookupPlate(PROPERTY_ID, "REG003");
+
+        // The pass wins over "no active permit": the car IS covered right now
+        assertThat(response.status()).isEqualTo(PlateStatus.VISITOR_PASS);
+        assertThat(response.unitNumber()).isEqualTo("305");
+    }
+
+    @Test
+    void twoActivePassesStillGiveOneAnswerWithTheLaterEnd() {
+        propertyExists();
+        activePassesAre("VIS123", pass("302", NOW.plus(Duration.ofHours(1))), pass("304", NOW.plus(Duration.ofHours(9))));
+
+        PlateLookupResponse response = service.lookupPlate(PROPERTY_ID, "VIS123");
+
+        assertThat(response.status()).isEqualTo(PlateStatus.VISITOR_PASS);
+        assertThat(response.unitNumber()).isEqualTo("304");
     }
 
     // ---------- Spot lookup ----------
@@ -209,6 +268,19 @@ class PlateLookupServiceTest {
         Apartment apartment = new Apartment();
         apartment.setUnitNumber(unitNumber);
         return apartment;
+    }
+
+    // eq(NOW) makes the test fail if the pass check ever uses a different moment than checkedAt
+    private void activePassesAre(String plate, VisitorPass... passes) {
+        when(visitorPassRepository.findActiveForPlate(PROPERTY_ID, plate, NOW)).thenReturn(List.of(passes));
+    }
+
+    private VisitorPass pass(String unitNumber, Instant expiresAt) {
+        VisitorPass pass = new VisitorPass();
+        pass.setApartment(apartment(unitNumber));
+        pass.setExpiresAt(expiresAt);
+        pass.setMake("Kia");
+        return pass;
     }
 
     private Vehicle vehicle(Apartment apartment, String plate) {
