@@ -16,8 +16,9 @@ import App from './App';
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider theme={theme}>
-      {/* Resets browser defaults and applies the theme's background and font */}
-      <CssBaseline />
+      {/* Resets browser defaults and applies the theme's background and font. enableColorScheme makes the browser's
+        own parts (date picker calendar and icon, scrollbars) dark too, instead of white on the night background */}
+      <CssBaseline enableColorScheme />
       {/* The session needs the router (to navigate), so it sits inside it */}
       <BrowserRouter>
         <SessionProvider>
