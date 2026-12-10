@@ -2,6 +2,7 @@ package com.esw.parkingmanager.service;
 
 import com.esw.parkingmanager.model.Apartment;
 import com.esw.parkingmanager.model.ApartmentStatus;
+import com.esw.parkingmanager.model.AuditAction;
 import com.esw.parkingmanager.model.Vehicle;
 import com.esw.parkingmanager.repository.VehicleRepository;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,10 +18,12 @@ public class VehicleService {
 
     private final VehicleRepository vehicleRepository;
     private final ApartmentService apartmentService;
+    private final AuditLogService auditLog;
 
-    public VehicleService(VehicleRepository vehicleRepository, ApartmentService apartmentService) {
+    public VehicleService(VehicleRepository vehicleRepository, ApartmentService apartmentService, AuditLogService auditLog) {
         this.vehicleRepository = vehicleRepository;
         this.apartmentService = apartmentService;
+        this.auditLog = auditLog;
     }
 
     // @Transactional wraps the whole method in one database transaction. Either everything in it commits, or nothing does.
@@ -54,7 +57,13 @@ public class VehicleService {
         vehicle.setApartment(apartment);
         vehicle.setProperty(apartment.getProperty());
 
-        return vehicleRepository.save(vehicle);
+        Vehicle saved = vehicleRepository.save(vehicle);
+
+        // Only kept when an admin does it: residents adding their own cars aren't audited
+        auditLog.record(AuditAction.VEHICLE_ADDED, propertyId,
+                "Unit " + apartment.getUnitNumber() + ": added car " + describe(saved));
+
+        return saved;
     }
 
     // List of all vehicles of an apartment
@@ -72,9 +81,17 @@ public class VehicleService {
     // Rule 4: deleting frees a slot; maxVehicles is NOT touched
     @Transactional
     public void delete(UUID propertyId, UUID apartmentId, UUID vehicleId) {
-        apartmentService.getOne(propertyId, apartmentId);
+        Apartment apartment = apartmentService.getOne(propertyId, apartmentId);
         Vehicle vehicle = findVehicle(apartmentId, vehicleId);
         vehicleRepository.delete(vehicle);
+        auditLog.record(AuditAction.VEHICLE_REMOVED, propertyId,
+                "Unit " + apartment.getUnitNumber() + ": removed car " + describe(vehicle));
+    }
+
+    // "KXM2190 (Honda Civic)", model only when it was recorded
+    private String describe(Vehicle vehicle) {
+        String car = vehicle.getModel() == null ? vehicle.getMake() : vehicle.getMake() + " " + vehicle.getModel();
+        return vehicle.getPlate() + " (" + car + ")";
     }
 
     // Find a vehicle and make sure is in this apartment

@@ -6,9 +6,6 @@ import { VerdictBanner } from '../../components/VerdictBanner';
 import { describeCar, formatDate, formatTime, formatDateTime } from '../../format';
 import { fonts } from '../../theme/theme';
 
-// Placeholder wording until ESW says what drivers must do here (status.md, ESW question 19)
-const NO_PERMIT_ACTION = ' ';
-
 export const plateStyle = { fontFamily: fonts.display, fontWeight: 700, fontSize: 30, lineHeight: 1, letterSpacing: '0.05em' };
 
 export function PlateResult({ result, propertyName }: { result: PlateLookup; propertyName: string }) {

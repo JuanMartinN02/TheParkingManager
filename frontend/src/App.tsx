@@ -10,6 +10,7 @@ import { LookupPage } from './pages/operator/LookupPage';
 import { ResidentHomePage } from './pages/resident/ResidentHomePage';
 import { PropertyProvider } from './auth/PropertyContext';
 import { SpotsPage } from './pages/admin/SpotsPage';
+import { ActivityPage } from './pages/admin/ActivityPage';
 
 // Any unknown address sends the user to their own home screen
 function HomeRedirect() {
@@ -28,6 +29,7 @@ export default function App() {
         <Route path="/lookup" element={<RequireRole roles={['SUPER_ADMIN', 'PROPERTY_ADMIN', 'TOWING_OPERATOR']}><LookupPage /></RequireRole>} />
         <Route path="/admin/apartments" element={<RequireRole roles={['SUPER_ADMIN', 'PROPERTY_ADMIN']}><ApartmentsPage /></RequireRole>} />
         <Route path="/admin/spots" element={<RequireRole roles={['SUPER_ADMIN', 'PROPERTY_ADMIN']}><SpotsPage /></RequireRole>} />
+        <Route path="/admin/activity" element={<RequireRole roles={['SUPER_ADMIN']}><ActivityPage /></RequireRole>} />
         <Route path="/me" element={<RequireRole roles={['RESIDENT']}><ResidentHomePage /></RequireRole>} />
       </Route>
 
