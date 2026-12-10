@@ -17,6 +17,8 @@ export const tokens = {
   hazard: '#F2A900',
   onHazard: '#1B1A1B',
   stop: '#E0000A',
+  // Red for text on the night background: stop itself is too dark to read there (about 2.3:1)
+  stopText: '#FF7A7A',
 } as const;
 
 export const fonts = {

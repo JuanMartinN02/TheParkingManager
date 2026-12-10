@@ -42,10 +42,14 @@ type OpenDialog =
   | { kind: 'sendCredentials'; resident: Resident }
   | null;
 
+  // Only for active accounts: a deactivated one gets no email anyway
+function emailFailed(resident: Resident): boolean {
+  return resident.active === true && resident.credentialsStatus === 'FAILED';
+}
+
 // What the admin needs to know about an account, most urgent first
 function residentState(resident: Resident): string {
   if (!resident.active) return 'Deactivated';
-  if (resident.credentialsStatus === 'FAILED') return 'Credentials email failed. Send it again';
   if (resident.credentialsStatus === 'PENDING') return 'Sending credentials…';
   if (resident.mustChangePassword) {
     return resident.credentialsSentAt
@@ -199,9 +203,14 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
             {loaded.residents.map((resident) => (
               <Card key={resident.id} title={resident.name || resident.email || ''} subtitle={residentDetails(resident)}
                     muted={!resident.active}
+                    // The one account state that needs the admin to do something, so it gets its own red line
+                    alert={emailFailed(resident) ? 'Credentials email failed' : undefined}
                     action={resident.active ? (
                       <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                        <Button onClick={() => setDialog({ kind: 'sendCredentials', resident })}>Send credentials</Button>
+                        <Button variant={emailFailed(resident) ? 'contained' : 'text'}
+                                onClick={() => setDialog({ kind: 'sendCredentials', resident })}>
+                          {emailFailed(resident) ? 'Send again' : 'Send credentials'}
+                        </Button>
                         <Button color="error" onClick={() => setDialog({ kind: 'deactivate', resident })}>Deactivate</Button>
                       </Stack>
                     ) : (
