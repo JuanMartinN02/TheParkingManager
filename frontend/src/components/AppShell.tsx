@@ -6,6 +6,7 @@ import { useSession } from '../auth/SessionContext';
 import { fonts, tokens } from '../theme/theme';
 import { ChevronDownIcon } from './icons';
 import { LogoBadge } from './LogoBadge';
+import { ThemeToggle } from './ThemeToggle';
 
 const placeNameStyle = { fontFamily: fonts.display, fontWeight: 600, fontSize: 19, lineHeight: 1.1 };
 
@@ -55,9 +56,10 @@ export function AppShell() {
           </Box>
           {/* Desktop: links in the bar. Phone: there's no room, so they get their own row below */}
           {nav.length > 0 && <Box component="nav" aria-label="Main" sx={{ ml: 3.5, gap: 0.5, display: { xs: 'none', md: 'flex' } }}>{nav}</Box>}
-          <Button color="inherit" onClick={() => void signOut()} sx={{ ml: 'auto', flex: 'none' }}>
-            Sign out
-          </Button>
+          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 0.5, flex: 'none' }}>
+            <ThemeToggle />
+            <Button color="inherit" onClick={() => void signOut()}>Sign out</Button>
+          </Box>
         </Toolbar>
         {nav.length > 0 && (
           <Box component="nav" aria-label="Main" sx={{ display: { xs: 'flex', md: 'none' }, flexWrap: 'wrap', gap: 0.5, px: 1.5, pb: 1 }}>{nav}</Box>

@@ -1,25 +1,91 @@
 import { createTheme } from '@mui/material/styles';
 
-// The only colors the app may use. Components read them from here
-export const tokens = {
+// Colors that look the same in light and dark mode. The verdict banners use only these, so a driver sees the same
+// green, amber and red whatever mode the phone is in
+const fixed = {
+  blue: '#0B2BD9',
+  blueHover: '#2A47F0',
+  ok: '#1E8A4A',
+  hazard: '#F2A900',
+  onHazard: '#1B1A1B',
+  stop: '#E0000A',
+};
+
+type ModeColors = {
+  night: string;
+  panel: string;
+  panel2: string;
+  line: string;
+  text: string;
+  muted: string;
+  focus: string;
+  okText: string;
+  stopText: string;
+  hazardText: string;
+};
+
+const dark: ModeColors = {
   night: '#2B2A2C',
   panel: '#383639',
   panel2: '#434044',
   line: '#4E4B4F',
   text: '#F2F1EF',
   muted: '#B8B4B6',
-  blue: '#0B2BD9',
-  blueHover: '#2A47F0',
+  // ESW blue is too dark to see on the night background, so focus uses a lighter blue
   focus: '#9DB0FF',
-  ok: '#1E8A4A',
-  // Green for text on the night background: ok itself is too dark to read there (about 3:1)
+  // ok and stop are too dark to read as text on the night background (about 3:1 and 2.3:1)
   okText: '#6FD39A',
-  hazard: '#F2A900',
-  onHazard: '#1B1A1B',
-  stop: '#E0000A',
-  // Red for text on the night background: stop itself is too dark to read there (about 2.3:1)
   stopText: '#FF7A7A',
+  hazardText: '#F2A900',
+};
+
+const light: ModeColors = {
+  night: '#F4F3F1',
+  panel: '#FFFFFF',
+  panel2: '#ECEAE7',
+  line: '#D3D0CC',
+  text: '#1F1E20',
+  muted: '#5E5A5D',
+  focus: '#0B2BD9',
+  okText: '#18703E',
+  stopText: '#C40009',
+  // Amber text on a light background is unreadable (under 2:1), so it turns brown
+  hazardText: '#8A5A00',
+};
+
+// The only colors the app may use. The mode colors are CSS variables, so the browser swaps them when the mode
+// changes and no component has to know which mode is on
+export const tokens = {
+  ...fixed,
+  night: 'var(--pm-night)',
+  panel: 'var(--pm-panel)',
+  panel2: 'var(--pm-panel2)',
+  line: 'var(--pm-line)',
+  text: 'var(--pm-text)',
+  muted: 'var(--pm-muted)',
+  focus: 'var(--pm-focus)',
+  okText: 'var(--pm-okText)',
+  stopText: 'var(--pm-stopText)',
+  hazardText: 'var(--pm-hazardText)',
 } as const;
+
+// { panel: '#383639' } becomes { '--pm-panel': '#383639' }
+function toCssVars(colors: ModeColors) {
+  return Object.fromEntries(Object.entries(colors).map(([name, value]) => [`--pm-${name}`, value]));
+}
+
+// MUI needs real colors here, not var(...), because it calculates hover and disabled shades from them
+function paletteFor(colors: ModeColors) {
+  return {
+    background: { default: colors.night, paper: colors.panel },
+    text: { primary: colors.text, secondary: colors.muted },
+    primary: { main: fixed.blue, dark: fixed.blueHover, contrastText: '#FFFFFF' },
+    success: { main: fixed.ok, contrastText: '#FFFFFF' },
+    warning: { main: fixed.hazard, contrastText: fixed.onHazard },
+    error: { main: fixed.stop, contrastText: '#FFFFFF' },
+    divider: colors.line,
+  };
+}
 
 export const fonts = {
   display: '"Barlow Condensed", "Arial Narrow", sans-serif',
@@ -27,15 +93,11 @@ export const fonts = {
 } as const;
 
 export const theme = createTheme({
-  palette: {
-    mode: 'dark',
-    background: { default: tokens.night, paper: tokens.panel },
-    text: { primary: tokens.text, secondary: tokens.muted },
-    primary: { main: tokens.blue, dark: tokens.blueHover, contrastText: '#FFFFFF' },
-    success: { main: tokens.ok, contrastText: '#FFFFFF' },
-    warning: { main: tokens.hazard, contrastText: tokens.onHazard },
-    error: { main: tokens.stop, contrastText: '#FFFFFF' },
-    divider: tokens.line,
+  // MUI puts a "light" or "dark" class on <html>, and the CSS variables below follow that class
+  cssVariables: { colorSchemeSelector: 'class' },
+  colorSchemes: {
+    dark: { palette: paletteFor(dark) },
+    light: { palette: paletteFor(light) },
   },
   shape: { borderRadius: 4 },
   typography: {
@@ -52,6 +114,9 @@ export const theme = createTheme({
   components: {
     MuiCssBaseline: {
       styleOverrides: {
+        // Dark is the fallback until MUI has set the class
+        ':root': toCssVars(dark),
+        ':root.light': toCssVars(light),
         '*:focus-visible': { outline: `3px solid ${tokens.focus}`, outlineOffset: 2 },
       },
     },
@@ -68,11 +133,10 @@ export const theme = createTheme({
       // In dark mode MUI paints app bars gray unless told to keep the color: ESW blue stays blue
       defaultProps: { elevation: 0, color: 'primary', enableColorOnDark: true },
     },
-        MuiOutlinedInput: {
+    MuiOutlinedInput: {
       styleOverrides: {
         root: {
           backgroundColor: tokens.panel,
-          // ESW blue is too dark to see on the night background, so focus uses the lighter focus blue
           '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: tokens.focus },
         },
         notchedOutline: { borderColor: tokens.line, borderWidth: 2 },
