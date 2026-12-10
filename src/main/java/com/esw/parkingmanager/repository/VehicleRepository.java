@@ -29,7 +29,10 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
     // For move-out / move-in
     long deleteByApartmentId(UUID apartmentId);
 
-        // Counted by the database in one query, instead of loading every car
+    // For deleting an apartment: has it ever been used?
+    boolean existsByApartmentId(UUID apartmentId);
+
+    // Counted by the database in one query, instead of loading every car
     @Query("""
             SELECT new com.esw.parkingmanager.repository.ApartmentVehicleCount(v.apartment.id, COUNT(v))
             FROM Vehicle v

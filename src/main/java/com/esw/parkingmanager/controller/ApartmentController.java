@@ -83,6 +83,14 @@ public class ApartmentController {
         return apartmentService.moveOut(propertyId, apartmentId);
     }
 
+    // Super admins only, and only an apartment that was never used (rule in ApartmentService.delete)
+    @DeleteMapping("/{apartmentId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID propertyId, @PathVariable UUID apartmentId) {
+        access.checkProperty(propertyId, SUPER_ADMIN_ONLY);
+        apartmentService.delete(propertyId, apartmentId);
+    }
+
     @PostMapping("/{apartmentId}/move-in")
     public ApartmentResponse moveIn(@PathVariable UUID propertyId, @PathVariable UUID apartmentId) {
         access.checkApartment(propertyId, apartmentId, ADMINS);

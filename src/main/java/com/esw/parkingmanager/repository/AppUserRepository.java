@@ -44,6 +44,9 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
                                        @Param("status") CredentialsStatus status,
                                        @Param("sentAt") Instant sentAt);
 
+    // For deleting an apartment: has it ever been used?
+    boolean existsByApartmentId(UUID apartmentId);
+
     @Modifying
     @Transactional
     @Query("UPDATE AppUser u SET u.credentialsStatus = :status WHERE u.id = :id")
