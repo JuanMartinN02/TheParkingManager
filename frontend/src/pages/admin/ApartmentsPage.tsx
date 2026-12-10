@@ -80,6 +80,8 @@ export function ApartmentsPage() {
   const detail = selected && (
     <ApartmentDetail propertyId={propertyId} apartment={selected} version={version} onChanged={reload}
                      onMovedOut={(result) => setNotice(moveOutSummary(result))}
+                      // The unit no longer exists, so nothing stays selected
+                     onDeleted={(unitNumber) => { setSelectedId(null); reload(); setNotice(`Unit ${unitNumber} deleted.`); }}
                      onBack={narrow ? () => setSelectedId(null) : undefined} />
   );
 

@@ -37,6 +37,11 @@ export function moveOut(propertyId: string, apartmentId: string): Promise<MoveOu
   return api.post<MoveOutResult>(`${base(propertyId)}/${apartmentId}/move-out`);
 }
 
+// Super admins only, and the backend refuses any unit that was ever used
+export function deleteApartment(propertyId: string, apartmentId: string): Promise<void> {
+  return api.delete<void>(`${base(propertyId)}/${apartmentId}`);
+}
+
 export function moveIn(propertyId: string, apartmentId: string): Promise<Apartment> {
   return api.post<Apartment>(`${base(propertyId)}/${apartmentId}/move-in`);
 }
