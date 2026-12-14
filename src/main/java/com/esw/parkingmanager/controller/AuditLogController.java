@@ -38,10 +38,10 @@ public class AuditLogController {
                                   @RequestParam(required = false) AuditActor actor,
                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-                                  @RequestParam(defaultValue = "0") int page,
+                                  @RequestParam(defaultValue = "0") int page
                                 ) {
         access.checkRole(SUPER_ADMIN_ONLY);
-        Page<AuditLog> result = auditLogService.list(propertyId, category, from, to, page);
+        Page<AuditLog> result = auditLogService.list(propertyId, category, actor, from, to, page);
         return new AuditPageResponse(result.map(AuditEntryResponse::from).getContent(), result.hasNext());
     }
 }
