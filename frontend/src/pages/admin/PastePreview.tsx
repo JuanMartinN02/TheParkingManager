@@ -8,7 +8,7 @@ export type PreviewLine = {
   tone: 'ready' | 'skipped' | 'problem';
 };
 
-const toneColor = { ready: tokens.okText, skipped: tokens.muted, problem: tokens.stop } as const;
+const toneColor = { ready: tokens.okText, skipped: tokens.muted, problem: tokens.stopText } as const;
 
 // The table under a paste box: every pasted row with what will happen to it
 export function PastePreview({ headers, lines }: { headers: string[]; lines: PreviewLine[] }) {

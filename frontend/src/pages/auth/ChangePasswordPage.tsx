@@ -8,7 +8,7 @@ import { useSession } from '../../auth/SessionContext';
 import { FormError } from '../../components/FormError';
 
 // Same rule as the backend's PasswordPolicy. The backend still checks it, this just saves a round trip
-const MIN_LENGTH = 12;
+const MIN_LENGTH = 8;
 
 export function ChangePasswordPage() {
   const { me, refresh } = useSession();

@@ -70,6 +70,9 @@ public interface ParkingAuthorizationRepository extends JpaRepository<ParkingAut
     List<ParkingAuthorization> findActiveForProperty(@Param("propertyId") UUID propertyId,
                                                      @Param("today") LocalDate today);
 
+    // For deleting an apartment: has it ever been used?
+    boolean existsByApartmentId(UUID apartmentId);
+
     // For move-out / move-in
     long deleteByApartmentId(UUID apartmentId);
 

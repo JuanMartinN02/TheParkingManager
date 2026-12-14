@@ -37,6 +37,10 @@ public interface VisitorPassRepository extends JpaRepository<VisitorPass, UUID> 
               AND p.expiresAt > :now
             ORDER BY p.expiresAt
             """)
+  
+    // For deleting an apartment: has it ever been used?
+    boolean existsByApartmentId(UUID apartmentId);
+    
     List<VisitorPass> findActiveForApartment(@Param("apartmentId") UUID apartmentId,
                                              @Param("now") Instant now);
 }

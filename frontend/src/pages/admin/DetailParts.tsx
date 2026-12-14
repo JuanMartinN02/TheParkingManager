@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Box, Stack, Typography } from '@mui/material';
+import { WarningIcon } from '../../components/icons';
 import { fonts, tokens } from '../../theme/theme';
 
 // Small building blocks shared by the apartment detail and its parking section
@@ -23,10 +24,12 @@ type CardProps = {
   plate?: boolean;
   // Grey title for things that don't count today (expired parking, deactivated accounts)
   muted?: boolean;
+  // A problem someone has to act on, in red under the subtitle
+  alert?: string;
   action?: ReactNode;
 };
 
-export function Card({ title, subtitle, plate = false, muted = false, action }: CardProps) {
+export function Card({ title, subtitle, plate = false, muted = false, alert, action }: CardProps) {
   const titleStyle = plate
     ? { fontFamily: fonts.display, fontWeight: 600, fontSize: 20, letterSpacing: '0.03em', lineHeight: 1.1 }
     : { fontWeight: 500 };
@@ -35,6 +38,12 @@ export function Card({ title, subtitle, plate = false, muted = false, action }: 
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography sx={{ ...titleStyle, color: muted ? 'text.secondary' : 'text.primary' }}>{title}</Typography>
         {subtitle && <Typography variant="body2" color="text.secondary">{subtitle}</Typography>}
+        {alert && (
+          <Stack direction="row" sx={{ alignItems: 'center', gap: 0.75, mt: 0.5 }}>
+            <WarningIcon size={16} color={tokens.stopText} markColor={tokens.night} />
+            <Typography variant="body2" sx={{ color: tokens.stopText, fontWeight: 600 }}>{alert}</Typography>
+          </Stack>
+        )}
       </Box>
       {action}
     </Stack>

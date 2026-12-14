@@ -7,6 +7,7 @@ import { useSession } from '../../auth/SessionContext';
 import { FormError } from '../../components/FormError';
 import logo from '../../assets/esw-logo.png';
 import { fonts } from '../../theme/theme';
+import { ThemeToggle } from '../../components/ThemeToggle';
 
 export function LoginPage() {
   const { me, signIn } = useSession();
@@ -38,6 +39,8 @@ export function LoginPage() {
       <AppBar position="static">
         <Toolbar sx={{ justifyContent: 'center' }}>
           <Typography sx={{ fontFamily: fonts.display, fontWeight: 600, fontSize: 18 }}>ESW Parking Management</Typography>
+          {/* Pinned to the right so the title stays centered */}
+          <Box sx={{ position: 'absolute', right: 8 }}><ThemeToggle /></Box>
         </Toolbar>
       </AppBar>
 

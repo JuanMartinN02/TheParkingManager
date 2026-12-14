@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Box, Button, CircularProgress, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { ApiError } from '../../api/client';
-import { getAuditLog, type AuditEntry } from '../../api/auditLog';
+import { getAuditLog, type AuditCategory, type AuditEntry, type AuditFilters } from '../../api/auditLog';
 import { useProperty } from '../../auth/PropertyContext';
 import { FormError } from '../../components/FormError';
 import { formatDateTime } from '../../format';
@@ -14,10 +14,24 @@ const ROLE_LABEL: Record<string, string> = {
   PROPERTY_ADMIN: 'Property admin',
 };
 
+const CATEGORIES: { value: AuditCategory; label: string }[] = [
+  { value: 'APARTMENTS', label: 'Apartments' },
+  { value: 'CARS', label: 'Cars' },
+  { value: 'PARKING', label: 'Parking' },
+  { value: 'SPOTS', label: 'Spots' },
+  { value: 'VISITOR_PASSES', label: 'Visitor passes' },
+  { value: 'ACCOUNTS', label: 'Accounts' },
+  { value: 'PROPERTIES', label: 'Properties' },
+];
+
 // Who changed what, for ESW's own staff. Read-only: there's nothing to edit or delete here
 export function ActivityPage() {
   const { properties } = useProperty();
-  const [filter, setFilter] = useState(ALL);
+  const [property, setProperty] = useState(ALL);
+  const [category, setCategory] = useState(ALL);
+  // "" = no limit. The browser's date field gives days as "2026-12-10"
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const [entries, setEntries] = useState<AuditEntry[] | null>(null);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -25,7 +39,14 @@ export function ActivityPage() {
   const [error, setError] = useState<string | null>(null);
 
   const propertyNames = useMemo(() => new Map(properties.map((p) => [p.id, p.name])), [properties]);
-  const propertyId = filter === ALL ? null : filter;
+  // Rebuilt only when a filter changes, so the effect below runs once per change
+  const filters = useMemo<AuditFilters>(() => ({
+    propertyId: property === ALL ? null : property,
+    category: category === ALL ? null : (category as AuditCategory),
+    from,
+    to,
+  }), [property, category, from, to]);
+  const anyFilter = property !== ALL || category !== ALL || from !== '' || to !== '';
 
   // A new filter starts again from the newest page
   useEffect(() => {
@@ -33,7 +54,7 @@ export function ActivityPage() {
     setEntries(null);
     setError(null);
     setPage(0);
-    getAuditLog(propertyId, 0)
+    getAuditLog(filters, 0)
       .then((result) => {
         if (cancelled) return;
         setEntries(result.entries ?? []);
@@ -41,14 +62,14 @@ export function ActivityPage() {
       })
       .catch((err) => { if (!cancelled) setError(err instanceof ApiError ? err.message : "Can't load the activity"); });
     return () => { cancelled = true; };
-  }, [propertyId]);
+  }, [filters]);
 
   async function loadMore() {
     const next = page + 1;
     setLoadingMore(true);
     setError(null);
     try {
-      const result = await getAuditLog(propertyId, next);
+      const result = await getAuditLog(filters, next);
       // A change made while reading shifts the pages by one, so an entry can come twice: keep it once
       setEntries((current) => {
         const seen = new Set((current ?? []).map((entry) => entry.id));
@@ -63,6 +84,13 @@ export function ActivityPage() {
     }
   }
 
+  function clearFilters() {
+    setProperty(ALL);
+    setCategory(ALL);
+    setFrom('');
+    setTo('');
+  }
+
   return (
     <Box sx={{ maxWidth: 900 }}>
       <Typography variant="h1">Activity</Typography>
@@ -70,16 +98,33 @@ export function ActivityPage() {
         Changes made by admins, newest first. Only ESW super admins see this page.
       </Typography>
 
-      {/* Locked while more is loading, so the next page can't land under a different filter */}
-      <TextField select size="small" value={filter} onChange={(e) => setFilter(e.target.value)} disabled={loadingMore}
-                 slotProps={{ htmlInput: { 'aria-label': 'Property' } }} sx={{ mt: 2, mb: 1, minWidth: 240 }}>
-        <MenuItem value={ALL}>All properties</MenuItem>
-        {properties.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
-      </TextField>
+      {/* Locked while more is loading, so the next page can't land under different filters */}
+      <Stack direction="row" sx={{ gap: 1.5, flexWrap: 'wrap', alignItems: 'center', mt: 2, mb: 1 }}>
+        <TextField select size="small" label="Property" value={property} onChange={(e) => setProperty(e.target.value)}
+                   disabled={loadingMore} sx={{ minWidth: 200 }}>
+          <MenuItem value={ALL}>All properties</MenuItem>
+          {properties.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+        </TextField>
+        <TextField select size="small" label="Type" value={category} onChange={(e) => setCategory(e.target.value)}
+                   disabled={loadingMore} sx={{ minWidth: 170 }}>
+          <MenuItem value={ALL}>All changes</MenuItem>
+          {CATEGORIES.map((c) => <MenuItem key={c.value} value={c.value}>{c.label}</MenuItem>)}
+        </TextField>
+        {/* type="date" opens the phone's or browser's own calendar. min / max grey out days that would make an empty range */}
+        <TextField type="date" size="small" label="From" value={from} onChange={(e) => setFrom(e.target.value)}
+                   disabled={loadingMore} slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: to || undefined } }} />
+        <TextField type="date" size="small" label="To" value={to} onChange={(e) => setTo(e.target.value)}
+                   disabled={loadingMore} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: from || undefined } }} />
+        {anyFilter && <Button onClick={clearFilters} disabled={loadingMore}>Clear filters</Button>}
+      </Stack>
 
       <FormError message={error} />
       {!entries && !error && <CircularProgress sx={{ display: 'block', mx: 'auto', mt: 4 }} />}
-      {entries?.length === 0 && <Typography color="text.secondary" sx={{ mt: 2 }}>No changes recorded yet.</Typography>}
+      {entries?.length === 0 && (
+        <Typography color="text.secondary" sx={{ mt: 2 }}>
+          {anyFilter ? 'No changes match these filters.' : 'No changes recorded yet.'}
+        </Typography>
+      )}
 
       {entries && entries.length > 0 && (
         <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0 }}>
@@ -91,7 +136,7 @@ export function ActivityPage() {
                   entry.occurredAt ? formatDateTime(entry.occurredAt) : null,
                   `${entry.actorEmail} (${ROLE_LABEL[entry.actorRole ?? ''] ?? entry.actorRole})`,
                   // The property is only worth showing when the list mixes several
-                  propertyId ? null : entry.propertyId ? propertyNames.get(entry.propertyId) ?? 'Unknown property' : 'No property',
+                  filters.propertyId ? null : entry.propertyId ? propertyNames.get(entry.propertyId) ?? 'Unknown property' : 'No property',
                 ].filter(Boolean).join(' · ')}
               </Typography>
             </Box>

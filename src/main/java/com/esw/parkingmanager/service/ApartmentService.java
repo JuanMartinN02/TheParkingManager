@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import com.esw.parkingmanager.model.VisitorPass;
-import com.esw.parkingmanager.repository.VisitorPassRepository;
 import com.esw.parkingmanager.model.AuditAction;
 
 import java.time.Instant;
@@ -204,6 +203,26 @@ public class ApartmentService {
 
         return new MoveOutResponse(apartment.getUnitNumber(), authorizationsRemoved, vehiclesRemoved, residents.size(),
                 passes.size());
+    }
+
+    // Only for a unit created by mistake: anything it ever had (cars, parking, accounts, visitor passes)
+    // is history the app must keep, so a used unit is moved out instead
+    @Transactional
+    public void delete(UUID propertyId, UUID apartmentId) {
+        Apartment apartment = getOne(propertyId, apartmentId);
+
+        List<String> used = new ArrayList<>();
+        if (vehicleRepository.existsByApartmentId(apartmentId)) used.add("cars");
+        if (authorizationRepository.existsByApartmentId(apartmentId)) used.add("parking");
+        if (userRepository.existsByApartmentId(apartmentId)) used.add("resident accounts");
+        if (visitorPassRepository.existsByApartmentId(apartmentId)) used.add("visitor passes");
+        if (!used.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Unit " + apartment.getUnitNumber() + " has or had "
+                    + String.join(", ", used) + ". Only an unused unit can be deleted: use Move out instead");
+        }
+
+        apartmentRepository.delete(apartment);
+        auditLog.record(AuditAction.APARTMENT_DELETED, propertyId, "Deleted unit " + apartment.getUnitNumber());
     }
 
     @Transactional

@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
 import { ApiError } from '../../api/client';
 import {
-  addVehicle, listAuthorizations, listResidents, listVehicles, listVisitorPasses, moveIn, moveOut, removeVehicle, updateApartment,
+  addVehicle, deleteApartment, listAuthorizations, listResidents, listVehicles, listVisitorPasses, moveIn, moveOut, removeVehicle, updateApartment,
   type ApartmentOverview, type Authorization, type MoveOutResult, type Resident, type Vehicle, type VisitorPass,
 } from '../../api/apartments';
 import { activateUser, createUser, deactivateUser, sendCredentials } from '../../api/users';
+import { useSession } from '../../auth/SessionContext';
 import { ActionDialog } from '../../components/ActionDialog';
 import { FormError } from '../../components/FormError';
 import { StatusFlag } from '../../components/StatusFlag';
@@ -25,6 +26,7 @@ type Props = {
   // Tells the page something changed: it reloads the list and this panel
   onChanged: () => void;
   onMovedOut: (result: MoveOutResult) => void;
+  onDeleted: (unitNumber: string) => void;
   // Only on narrow screens, where the list and the detail can't sit side by side
   onBack?: () => void;
 };
@@ -35,6 +37,7 @@ type Loaded = { vehicles: Vehicle[]; residents: Resident[]; authorizations: Auth
 type OpenDialog =
   | { kind: 'edit' }
   | { kind: 'moveOut' }
+  | { kind: 'delete' }
   | { kind: 'addCar' }
   | { kind: 'removeCar'; vehicle: Vehicle }
   | { kind: 'deactivate'; resident: Resident }
@@ -45,7 +48,6 @@ type OpenDialog =
 // What the admin needs to know about an account, most urgent first
 function residentState(resident: Resident): string {
   if (!resident.active) return 'Deactivated';
-  if (resident.credentialsStatus === 'FAILED') return 'Credentials email failed. Send it again';
   if (resident.credentialsStatus === 'PENDING') return 'Sending credentials…';
   if (resident.mustChangePassword) {
     return resident.credentialsSentAt
@@ -53,6 +55,11 @@ function residentState(resident: Resident): string {
       : "Hasn't changed the temporary password";
   }
   return 'Active account';
+}
+
+// Only for active accounts: a deactivated one gets no email anyway
+function emailFailed(resident: Resident): boolean {
+  return resident.active === true && resident.credentialsStatus === 'FAILED';
 }
 
 function residentDetails(resident: Resident): string {
@@ -68,7 +75,8 @@ function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? '' : 's'}`;
 }
 
-export function ApartmentDetail({ propertyId, apartment, version, onChanged, onMovedOut, onBack }: Props) {
+export function ApartmentDetail({ propertyId, apartment, version, onChanged, onMovedOut, onDeleted, onBack }: Props) {
+  const { me } = useSession();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<OpenDialog>(null);
@@ -120,6 +128,10 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
   const movedOut = apartment.status === 'MOVED_OUT';
   const maxVehicles = apartment.maxVehicles ?? 0;
   const atCarLimit = loaded !== null && loaded.vehicles.length >= maxVehicles;
+  // Delete is for a unit created by mistake, so it's only offered when nothing is in it.
+  // The backend also checks history this screen doesn't load (ended visitor passes)
+  const canDelete = me?.role === 'SUPER_ADMIN' && loaded !== null && loaded.vehicles.length === 0
+    && loaded.authorizations.length === 0 && loaded.residents.length === 0 && loaded.passes.length === 0;
 
   // Every action ends the same way: close the dialog and reload what changed
   function done() {
@@ -151,8 +163,9 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
       <Stack direction="row" sx={{ alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
         <Typography variant="h1">Unit {unit}</Typography>
         {movedOut && <StatusFlag flag="movedOut" />}
-        <Stack direction="row" spacing={1} sx={{ ml: 'auto' }}>
+        <Stack direction="row" sx={{ ml: 'auto', gap: 1, flexWrap: 'wrap' }}>
           <Button variant="outlined" onClick={() => setDialog({ kind: 'edit' })}>Edit</Button>
+          {canDelete && <Button variant="outlined" color="error" onClick={() => setDialog({ kind: 'delete' })}>Delete</Button>}
           {movedOut
             ? <Button variant="contained" onClick={() => runNow(() => moveIn(propertyId, apartmentId), "Couldn't move in. Try again")}>Move in</Button>
             : <Button variant="outlined" color="error" onClick={() => setDialog({ kind: 'moveOut' })} disabled={!loaded}>Move out</Button>}
@@ -199,9 +212,14 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
             {loaded.residents.map((resident) => (
               <Card key={resident.id} title={resident.name || resident.email || ''} subtitle={residentDetails(resident)}
                     muted={!resident.active}
+                    // The one account state that needs the admin to do something, so it gets its own red line
+                    alert={emailFailed(resident) ? 'Credentials email failed' : undefined}
                     action={resident.active ? (
                       <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                        <Button onClick={() => setDialog({ kind: 'sendCredentials', resident })}>Send credentials</Button>
+                        <Button variant={emailFailed(resident) ? 'contained' : 'text'}
+                                onClick={() => setDialog({ kind: 'sendCredentials', resident })}>
+                          {emailFailed(resident) ? 'Send again' : 'Send credentials'}
+                        </Button>
                         <Button color="error" onClick={() => setDialog({ kind: 'deactivate', resident })}>Deactivate</Button>
                       </Stack>
                     ) : (
@@ -257,6 +275,14 @@ export function ApartmentDetail({ propertyId, apartment, version, onChanged, onM
         <ActionDialog title={`Deactivate ${dialog.resident.name || dialog.resident.email}?`} submitLabel="Deactivate" destructive onClose={() => setDialog(null)}
                       onSubmit={async () => { await deactivateUser(dialog.resident.id!); done(); }}>
           <Typography>They can't sign in anymore. The apartment's cars and parking don't change. You can reactivate it later.</Typography>
+        </ActionDialog>
+      )}
+
+      {dialog?.kind === 'delete' && (
+        <ActionDialog title={`Delete unit ${unit}?`} submitLabel="Delete unit" destructive onClose={() => setDialog(null)}
+                      onSubmit={async () => { await deleteApartment(propertyId, apartmentId); setDialog(null); onDeleted(unit); }}>
+          <Typography>Only for a unit created by mistake. It disappears from this property. This can't be undone.</Typography>
+          <Typography>A unit that had people living in it is moved out instead.</Typography>
         </ActionDialog>
       )}
 
