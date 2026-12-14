@@ -1,11 +1,11 @@
 package com.esw.parkingmanager.service;
 
 import com.esw.parkingmanager.model.AuditAction;
+import com.esw.parkingmanager.model.AuditActor;
 import com.esw.parkingmanager.model.AuditCategory;
 import com.esw.parkingmanager.model.AuditLog;
 import com.esw.parkingmanager.repository.AuditLogRepository;
 import com.esw.parkingmanager.security.AuthenticatedUser;
-import com.esw.parkingmanager.security.RoleGroups;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -47,9 +47,9 @@ public class AuditLogService {
     public void record(AuditAction action, UUID propertyId, String summary) {
         AuthenticatedUser actor = signedInUser();
 
-        // Only admins' changes are audited (Juan, 2026-12-09): residents managing their own cars and passes aren't.
-        // Nobody signed in (the dev seeder) isn't an admin either
-        if (actor == null || !RoleGroups.ADMINS.contains(actor.getRole())) {
+        // Admins' and residents' changes are recorded (Juan, 2026-12-14: residents too, to see who removed a car or
+        // abuses visitor passes). Operators only read. Nobody signed in = the dev seeder, not recorded
+        if (actor == null) {
             return;
         }
 
@@ -59,7 +59,8 @@ public class AuditLogService {
 
     // Newest first. Every filter is optional: none set = the whole log.
     // Days are Houston days, and "to" includes that whole day
-    public Page<AuditLog> list(UUID propertyId, AuditCategory category, LocalDate from, LocalDate to, int page) {
+    public Page<AuditLog> list(UUID propertyId, AuditCategory category, AuditActor actor,
+                               LocalDate from, LocalDate to, int page) {
         if (page < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "page can't be negative");
         }
@@ -80,6 +81,9 @@ public class AuditLogService {
             }
             if (category != null) {
                 conditions.add(root.get("action").in(AuditAction.inCategory(category)));
+            }
+            if (actor != null) {
+                conditions.add(root.get("actorRole").in(actor.roles()));
             }
             if (fromStart != null) {
                 conditions.add(cb.greaterThanOrEqualTo(root.<Instant>get("occurredAt"), fromStart));
