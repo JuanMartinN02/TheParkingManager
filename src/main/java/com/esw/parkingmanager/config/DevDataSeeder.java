@@ -134,8 +134,10 @@ public class DevDataSeeder implements ApplicationRunner {
         createUser("resident301@westpark.test", "Resident 301", "(713) 555-0103", Role.RESIDENT, westpark, apt301, false);
         // Keeps the temporary password, to test the forced change
         createUser("resident302@westpark.test", "Resident 302", null, Role.RESIDENT, westpark, apt302, true);
+        // No name, like accounts made before names existed: the screens must fall back to the email
+        createUser("resident304@westpark.test", null, null, Role.RESIDENT, westpark, apt304, false);
 
-        log.info("Dev data created: Westpark Apartments + Bayou Lofts, 5 demo accounts (see DevDataSeeder)");
+        log.info("Dev data created: Westpark Apartments + Bayou Lofts, 6 demo accounts (see DevDataSeeder)");
     }
 
     // Built directly, not through UserService: that one emails a random password, demo accounts need a known one.

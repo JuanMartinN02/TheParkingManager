@@ -24,7 +24,8 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
 
     boolean existsByEmail(String email);
 
-    List<AppUser> findByPropertyId(UUID propertyId);
+    // Staff accounts for the Users screen: everyone but residents, who are managed on their apartment
+    List<AppUser> findByRoleNot(Role role);
 
     // For move-out / move-in
     List<AppUser> findByApartmentIdAndActiveTrue(UUID apartmentId);

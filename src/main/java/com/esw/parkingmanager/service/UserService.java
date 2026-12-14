@@ -196,13 +196,9 @@ public class UserService {
         return created;
     }
 
-    public List<AppUser> list(AppUser viewer) {
-        return switch (viewer.getRole()) {
-            case SUPER_ADMIN -> userRepository.findAll();
-            case PROPERTY_ADMIN -> userRepository.findByPropertyId(viewer.getProperty().getId());
-            case RESIDENT, TOWING_OPERATOR ->
-                    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can't list users");
-        };
+    // Property admins, operators and super admins. Residents are listed per apartment (listResidents)
+    public List<AppUser> listStaff() {
+        return userRepository.findByRoleNot(Role.RESIDENT);
     }
 
     @Transactional

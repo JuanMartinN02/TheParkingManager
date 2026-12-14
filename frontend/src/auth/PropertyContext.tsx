@@ -7,6 +7,8 @@ type PropertyState = {
   properties: Property[];
   property: Property | null;
   selectProperty: (id: string) => void;
+  // Loads the list again, e.g. after a property was added or renamed, so the picker shows it
+  reloadProperties: () => void;
   loading: boolean;
   error: string | null;
 };
@@ -37,6 +39,7 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
   const [selectedId, setSelectedId] = useState<string | null>(readStoredId);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
 
   const role = me?.role;
   const ownPropertyId = me?.propertyId;
@@ -60,7 +63,7 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
       .finally(() => { if (!cancelled) setLoading(false); });
 
     return () => { cancelled = true; };
-  }, [role, ownPropertyId]);
+  }, [role, ownPropertyId, version]);
 
   // The remembered property if it's still in the list, otherwise the first one
   const property = properties.find((p) => p.id === selectedId) ?? properties[0] ?? null;
@@ -70,8 +73,10 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
     storeId(id);
   }
 
+  const reloadProperties = () => setVersion((v) => v + 1);
+
   return (
-    <PropertyContext.Provider value={{ properties, property, selectProperty, loading, error }}>
+    <PropertyContext.Provider value={{ properties, property, selectProperty, reloadProperties, loading, error }}>
       {children}
     </PropertyContext.Provider>
   );
