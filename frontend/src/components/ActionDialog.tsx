@@ -7,26 +7,21 @@ export type FieldErrors = Record<string, string>;
 
 type Props = {
   title: string;
-  
   submitLabel: string;
-  
   // Red button for actions that remove something
   destructive?: boolean;
-  
   // Room for a preview table (the paste dialogs)
   wide?: boolean;
-  
   // Runs the action. If it throws, the dialog stays open and shows why
   onSubmit: () => Promise<void>;
-  
   onClose: () => void;
-  
   // Forms pass a function, so they can show the backend's message under each field
   children?: ReactNode | ((fieldErrors: FieldErrors) => ReactNode);
 };
 
 // One shell for every form and "are you sure?" in the admin screens: same buttons, same error handling
 export function ActionDialog({ title, submitLabel, destructive = false, wide = false, onSubmit, onClose, children }: Props) {
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
