@@ -10,6 +10,11 @@ export function createUser(input: CreateUserInput): Promise<User> {
   return api.post<User>('/users', input);
 }
 
+// Staff only (property admins, operators, super admins). Super admins only
+export function listStaff(): Promise<User[]> {
+  return api.get<User[]>('/users');
+}
+
 // A new temporary password by email. The one the user has now stops working
 export function sendCredentials(userId: string): Promise<User> {
   return api.post<User>(`/users/${userId}/send-credentials`);

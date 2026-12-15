@@ -1,5 +1,6 @@
 package com.esw.parkingmanager.controller;
 
+import com.esw.parkingmanager.model.AuditActor;
 import com.esw.parkingmanager.dto.AuditEntryResponse;
 import com.esw.parkingmanager.dto.AuditPageResponse;
 import com.esw.parkingmanager.model.AuditCategory;
@@ -28,16 +29,19 @@ public class AuditLogController {
         this.access = access;
     }
 
-    // Only ESW's own staff read who changed what (Juan, 2026-12-09). Every filter is optional.
-    // Dates come as 2026-12-10; an unknown category or a bad date gives 400 before reaching the service
+    // Only ESW's own staff read who changed what (Juan, 2026-12-09; residents' changes too, 2026-12-14).
+    // Every filter is optional. Dates come as 2026-12-10; an unknown category, actor or a bad date gives 400
+    // before reaching the service
     @GetMapping
     public AuditPageResponse list(@RequestParam(required = false) UUID propertyId,
                                   @RequestParam(required = false) AuditCategory category,
+                                  @RequestParam(required = false) AuditActor actor,
                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-                                  @RequestParam(defaultValue = "0") int page) {
+                                  @RequestParam(defaultValue = "0") int page
+                                ) {
         access.checkRole(SUPER_ADMIN_ONLY);
-        Page<AuditLog> result = auditLogService.list(propertyId, category, from, to, page);
+        Page<AuditLog> result = auditLogService.list(propertyId, category, actor, from, to, page);
         return new AuditPageResponse(result.map(AuditEntryResponse::from).getContent(), result.hasNext());
     }
 }

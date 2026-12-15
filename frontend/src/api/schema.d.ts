@@ -14,7 +14,7 @@ export interface paths {
         get: operations["getOne"];
         put: operations["update"];
         post?: never;
-        delete?: never;
+        delete: operations["delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -30,7 +30,7 @@ export interface paths {
         get: operations["getOne_1"];
         put: operations["renew"];
         post?: never;
-        delete: operations["delete"];
+        delete: operations["delete_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -59,7 +59,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["listStaff"];
         put?: never;
         post: operations["create"];
         delete?: never;
@@ -68,7 +68,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/users/{userId}/reset-password": {
+    "/users/{userId}/send-credentials": {
         parameters: {
             query?: never;
             header?: never;
@@ -77,7 +77,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["resetPassword"];
+        post: operations["sendCredentials"];
         delete?: never;
         options?: never;
         head?: never;
@@ -123,7 +123,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_1"];
+        get: operations["list"];
         put?: never;
         post: operations["create_1"];
         delete?: never;
@@ -139,7 +139,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_2"];
+        get: operations["list_1"];
         put?: never;
         post: operations["create_2"];
         delete?: never;
@@ -164,6 +164,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/properties/{propertyId}/residents/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createBulk_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/properties/{propertyId}/apartments": {
         parameters: {
             query?: never;
@@ -171,9 +187,41 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["list_2"];
         put?: never;
         post: operations["create_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/properties/{propertyId}/apartments/{apartmentId}/visitor-passes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listActive"];
+        put?: never;
+        post: operations["create_4"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/properties/{propertyId}/apartments/{apartmentId}/visitor-passes/{passId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -187,9 +235,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_3"];
         put?: never;
-        post: operations["create_4"];
+        post: operations["create_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -235,9 +283,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_4"];
         put?: never;
-        post: operations["create_5"];
+        post: operations["create_6"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/properties/{propertyId}/apartments/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createBulk_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -270,7 +334,23 @@ export interface paths {
         get: operations["getOne_3"];
         put?: never;
         post?: never;
-        delete: operations["delete_1"];
+        delete: operations["delete_2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/properties/{propertyId}/spots/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -318,7 +398,39 @@ export interface paths {
         get: operations["getOne_4"];
         put?: never;
         post?: never;
-        delete: operations["delete_2"];
+        delete: operations["delete_3"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/properties/{propertyId}/apartments/{apartmentId}/residents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["residents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/properties/{propertyId}/apartments/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overview_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -372,6 +484,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/audit-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -410,6 +538,7 @@ export interface components {
             spotLabel?: string;
             /** Format: date */
             validUntil?: string;
+            active?: boolean;
         };
         PropertyRequest: {
             name: string;
@@ -436,7 +565,8 @@ export interface components {
         CreateUserRequest: {
             /** Format: email */
             email: string;
-            temporaryPassword: string;
+            name: string;
+            phone?: string;
             /** @enum {string} */
             role: "SUPER_ADMIN" | "PROPERTY_ADMIN" | "RESIDENT" | "TOWING_OPERATOR";
             /** Format: uuid */
@@ -448,6 +578,8 @@ export interface components {
             /** Format: uuid */
             id?: string;
             email?: string;
+            name?: string;
+            phone?: string;
             /** @enum {string} */
             role?: "SUPER_ADMIN" | "PROPERTY_ADMIN" | "RESIDENT" | "TOWING_OPERATOR";
             /** Format: uuid */
@@ -456,9 +588,10 @@ export interface components {
             apartmentId?: string;
             active?: boolean;
             mustChangePassword?: boolean;
-        };
-        ResetPasswordRequest: {
-            temporaryPassword: string;
+            /** @enum {string} */
+            credentialsStatus?: "PENDING" | "SENT" | "FAILED";
+            /** Format: date-time */
+            credentialsSentAt?: string;
         };
         SpotRequest: {
             label: string;
@@ -471,13 +604,44 @@ export interface components {
         BulkSpotRequest: {
             labels?: string[];
         };
+        BulkResidentRequest: {
+            residents: components["schemas"]["BulkResidentRow"][];
+        };
+        BulkResidentRow: {
+            unitNumber: string;
+            name: string;
+            /** Format: email */
+            email: string;
+            phone?: string;
+        };
+        VisitorPassRequest: {
+            plate: string;
+            make?: string;
+            color?: string;
+        };
+        VisitorPassResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            apartmentId?: string;
+            unitNumber?: string;
+            plate?: string;
+            make?: string;
+            color?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            createdByEmail?: string;
+        };
         VehicleRequest: {
             plate: string;
             make: string;
-            model: string;
+            model?: string;
             /** Format: int32 */
-            year: number;
-            color: string;
+            year?: number;
+            color?: string;
+            notes?: string;
         };
         VehicleResponse: {
             /** Format: uuid */
@@ -490,6 +654,7 @@ export interface components {
             /** Format: int32 */
             year?: number;
             color?: string;
+            notes?: string;
         };
         MoveOutResponse: {
             unitNumber?: string;
@@ -499,6 +664,8 @@ export interface components {
             vehiclesRemoved?: number;
             /** Format: int32 */
             accountsDeactivated?: number;
+            /** Format: int32 */
+            visitorPassesCancelled?: number;
         };
         CreateAuthorizationRequest: {
             /** Format: uuid */
@@ -506,9 +673,22 @@ export interface components {
             /** Format: date */
             validUntil?: string;
         };
+        BulkApartmentRequest: {
+            apartments: components["schemas"]["ApartmentRequest"][];
+        };
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
+        };
+        SpotOverview: {
+            /** Format: uuid */
+            id?: string;
+            label?: string;
+            /** Format: uuid */
+            apartmentId?: string;
+            unitNumber?: string;
+            /** Format: date */
+            validUntil?: string;
         };
         SpotLookupResponse: {
             spotLabel?: string;
@@ -527,6 +707,7 @@ export interface components {
             /** Format: int32 */
             year?: number;
             color?: string;
+            notes?: string;
         };
         AuthorizationSummary: {
             spotLabel?: string;
@@ -535,13 +716,34 @@ export interface components {
         };
         PlateLookupResponse: {
             /** @enum {string} */
-            status?: "RESIDENT_AUTHORIZED" | "RESIDENT_REGISTERED" | "UNKNOWN";
+            status?: "RESIDENT_AUTHORIZED" | "VISITOR_PASS" | "RESIDENT_REGISTERED" | "UNKNOWN";
             plate?: string;
             unitNumber?: string;
             vehicle?: components["schemas"]["VehicleSummary"];
             authorizations?: components["schemas"]["AuthorizationSummary"][];
+            visitorPass?: components["schemas"]["VisitorPassSummary"];
             /** Format: date-time */
             checkedAt?: string;
+        };
+        VisitorPassSummary: {
+            make?: string;
+            color?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        ApartmentOverview: {
+            /** Format: uuid */
+            id?: string;
+            unitNumber?: string;
+            /** @enum {string} */
+            status?: "ACTIVE" | "MOVED_OUT";
+            /** Format: int32 */
+            maxVehicles?: number;
+            /** Format: int32 */
+            maxVisitorPasses?: number;
+            /** Format: int64 */
+            vehicleCount?: number;
+            activeAuthorizations?: components["schemas"]["AuthorizationSummary"][];
         };
         CsrfToken: {
             parameterName?: string;
@@ -551,6 +753,24 @@ export interface components {
         CsrfResponse: {
             headerName?: string;
             token?: string;
+        };
+        AuditEntryResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            actorEmail?: string;
+            /** @enum {string} */
+            actorRole?: "SUPER_ADMIN" | "PROPERTY_ADMIN" | "RESIDENT" | "TOWING_OPERATOR";
+            /** Format: uuid */
+            propertyId?: string;
+            /** @enum {string} */
+            action?: "PROPERTY_CREATED" | "PROPERTY_UPDATED" | "APARTMENT_CREATED" | "APARTMENTS_PASTED" | "APARTMENT_UPDATED" | "APARTMENT_MOVED_OUT" | "APARTMENT_MOVED_IN" | "APARTMENT_DELETED" | "VEHICLE_ADDED" | "VEHICLE_REMOVED" | "PARKING_GIVEN" | "PARKING_RENEWED" | "PARKING_REMOVED" | "SPOT_CREATED" | "SPOTS_PASTED" | "SPOT_DELETED" | "VISITOR_PASS_CREATED" | "VISITOR_PASS_CANCELLED" | "ACCOUNT_CREATED" | "RESIDENTS_PASTED" | "ACCOUNT_DEACTIVATED" | "ACCOUNT_REACTIVATED" | "CREDENTIALS_SENT";
+            summary?: string;
+        };
+        AuditPageResponse: {
+            entries?: components["schemas"]["AuditEntryResponse"][];
+            hasMore?: boolean;
         };
     };
     responses: never;
@@ -611,6 +831,27 @@ export interface operations {
             };
         };
     };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                propertyId: string;
+                apartmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getOne_1: {
         parameters: {
             query?: never;
@@ -663,7 +904,7 @@ export interface operations {
             };
         };
     };
-    delete: {
+    delete_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -733,7 +974,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    listStaff: {
         parameters: {
             query?: never;
             header?: never;
@@ -777,7 +1018,7 @@ export interface operations {
             };
         };
     };
-    resetPassword: {
+    sendCredentials: {
         parameters: {
             query?: never;
             header?: never;
@@ -786,11 +1027,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ResetPasswordRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -847,7 +1084,7 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    list: {
         parameters: {
             query?: never;
             header?: never;
@@ -891,7 +1128,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -965,7 +1202,33 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    createBulk_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                propertyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkResidentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UserResponse"][];
+                };
+            };
+        };
+    };
+    list_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -1013,7 +1276,81 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    listActive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                propertyId: string;
+                apartmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VisitorPassResponse"][];
+                };
+            };
+        };
+    };
+    create_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                propertyId: string;
+                apartmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisitorPassRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VisitorPassResponse"];
+                };
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                propertyId: string;
+                apartmentId: string;
+                passId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VisitorPassResponse"];
+                };
+            };
+        };
+    };
+    list_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -1036,7 +1373,7 @@ export interface operations {
             };
         };
     };
-    create_4: {
+    create_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -1109,7 +1446,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -1132,7 +1469,7 @@ export interface operations {
             };
         };
     };
-    create_5: {
+    create_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -1155,6 +1492,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AuthorizationResponse"];
+                };
+            };
+        };
+    };
+    createBulk_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                propertyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkApartmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApartmentResponse"][];
                 };
             };
         };
@@ -1204,7 +1567,7 @@ export interface operations {
             };
         };
     };
-    delete_1: {
+    delete_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -1222,6 +1585,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                propertyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SpotOverview"][];
+                };
             };
         };
     };
@@ -1297,7 +1682,7 @@ export interface operations {
             };
         };
     };
-    delete_2: {
+    delete_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -1316,6 +1701,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    residents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                propertyId: string;
+                apartmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UserResponse"][];
+                };
+            };
+        };
+    };
+    overview_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                propertyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApartmentOverview"][];
+                };
             };
         };
     };
@@ -1377,6 +1807,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CsrfResponse"];
+                };
+            };
+        };
+    };
+    list_5: {
+        parameters: {
+            query?: {
+                propertyId?: string;
+                category?: "PROPERTIES" | "APARTMENTS" | "CARS" | "PARKING" | "SPOTS" | "VISITOR_PASSES" | "ACCOUNTS";
+                actor?: "ADMINS" | "RESIDENTS";
+                from?: string;
+                to?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditPageResponse"];
                 };
             };
         };

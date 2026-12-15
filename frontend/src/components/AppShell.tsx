@@ -15,6 +15,8 @@ const ADMIN_LINKS = [
   { to: '/admin/apartments', label: 'Apartments', superAdminOnly: false },
   { to: '/admin/spots', label: 'Spots', superAdminOnly: false },
   { to: '/lookup', label: 'Plate check', superAdminOnly: false },
+  { to: '/admin/properties', label: 'Properties', superAdminOnly: true },
+  { to: '/admin/users', label: 'Users', superAdminOnly: true },
   { to: '/admin/activity', label: 'Activity', superAdminOnly: true },
 ];
 

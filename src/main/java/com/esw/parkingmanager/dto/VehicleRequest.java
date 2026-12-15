@@ -1,5 +1,6 @@
 package com.esw.parkingmanager.dto;
 
+import com.esw.parkingmanager.model.Role;
 import com.esw.parkingmanager.model.Vehicle;
 import jakarta.validation.constraints.*;
 
@@ -21,6 +22,16 @@ public record VehicleRequest(@NotBlank String plate,
         vehicle.setYear(year);
         vehicle.setColor(blankToNull(color));
         vehicle.setNotes(blankToNull(notes));
+        return vehicle;
+    }
+
+    // Notes are what tow drivers trust on the plate check (sticker type and number), so only admins write them.
+    // A resident's notes are dropped, not refused: the rest of the car is still fine to save
+    public Vehicle toEntityFor(Role creator) {
+        Vehicle vehicle = toEntity();
+        if (creator == Role.RESIDENT) {
+            vehicle.setNotes(null);
+        }
         return vehicle;
     }
 

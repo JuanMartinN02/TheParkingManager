@@ -71,6 +71,8 @@ export function ChangePasswordPage() {
                 disabled={busy || !currentPassword || newPassword.length < MIN_LENGTH || confirm !== newPassword}>
           {busy ? 'Saving' : 'Save password'}
         </Button>
+        {/* A forced change has no way out on purpose. A chosen one can be called off */}
+        {!forced && me && <Button onClick={() => navigate(homeFor(me))} disabled={busy}>Cancel</Button>}
       </Stack>
     </Box>
   );

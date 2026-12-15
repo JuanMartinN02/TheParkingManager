@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
+import static com.esw.parkingmanager.security.RoleGroups.SUPER_ADMIN_ONLY;
+
 @RestController
 @RequestMapping("/users")
 public class UserController {
@@ -30,8 +32,9 @@ public class UserController {
     }
 
     @GetMapping
-    public List<UserResponse> list() {
-        return userService.list(access.currentUser()).stream()
+    public List<UserResponse> listStaff() {
+        access.checkRole(SUPER_ADMIN_ONLY);
+        return userService.listStaff().stream()
                 .map(UserResponse::from)
                 .toList();
     }

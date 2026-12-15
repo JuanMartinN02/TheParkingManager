@@ -10,13 +10,15 @@ import { useSession } from '../../auth/SessionContext';
 import { ActionDialog } from '../../components/ActionDialog';
 import { FormError } from '../../components/FormError';
 import { StatusFlag } from '../../components/StatusFlag';
-import { describeCar, formatDateTime, formatPhone } from '../../format';
+import { describeCar, formatPhone } from '../../format';
+import { accountState, emailFailed } from './accounts';
 import { ApartmentFormDialog } from './ApartmentFormDialog';
 import { Card, EmptyBox, Section } from './DetailParts';
 import { ParkingSection } from './ParkingSection';
 import { ResidentFormDialog } from './ResidentFormDialog';
 import { VehicleFormDialog } from './VehicleFormDialog';
 import { VisitorPassSection } from './VisitorPassSection';
+
 
 type Props = {
   propertyId: string;
@@ -45,25 +47,10 @@ type OpenDialog =
   | { kind: 'sendCredentials'; resident: Resident }
   | null;
 
-// What the admin needs to know about an account, most urgent first
-function residentState(resident: Resident): string {
-  if (!resident.active) return 'Deactivated';
-  if (resident.credentialsStatus === 'PENDING') return 'Sending credentials…';
-  if (resident.mustChangePassword) {
-    return resident.credentialsSentAt
-      ? `Credentials sent ${formatDateTime(resident.credentialsSentAt)}, hasn't signed in yet`
-      : "Hasn't changed the temporary password";
-  }
-  return 'Active account';
-}
 
-// Only for active accounts: a deactivated one gets no email anyway
-function emailFailed(resident: Resident): boolean {
-  return resident.active === true && resident.credentialsStatus === 'FAILED';
-}
 
 function residentDetails(resident: Resident): string {
-  return [resident.name ? resident.email : null, resident.phone ? formatPhone(resident.phone) : null, residentState(resident)]
+  return [resident.name ? resident.email : null, resident.phone ? formatPhone(resident.phone) : null, accountState(resident)]
     .filter(Boolean).join(' · ');
 }
 

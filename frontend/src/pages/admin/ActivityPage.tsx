@@ -1,18 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Box, Button, CircularProgress, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { ApiError } from '../../api/client';
-import { getAuditLog, type AuditCategory, type AuditEntry, type AuditFilters } from '../../api/auditLog';
+import { getAuditLog, type AuditActor, type AuditCategory, type AuditEntry, type AuditFilters } from '../../api/auditLog';
 import { useProperty } from '../../auth/PropertyContext';
 import { FormError } from '../../components/FormError';
 import { formatDateTime } from '../../format';
 import { tokens } from '../../theme/theme';
+import { ROLE_LABELS } from './accounts';
 
 const ALL = 'all';
-
-const ROLE_LABEL: Record<string, string> = {
-  SUPER_ADMIN: 'Super admin',
-  PROPERTY_ADMIN: 'Property admin',
-};
 
 const CATEGORIES: { value: AuditCategory; label: string }[] = [
   { value: 'APARTMENTS', label: 'Apartments' },
@@ -29,6 +25,7 @@ export function ActivityPage() {
   const { properties } = useProperty();
   const [property, setProperty] = useState(ALL);
   const [category, setCategory] = useState(ALL);
+  const [actor, setActor] = useState(ALL);
   // "" = no limit. The browser's date field gives days as "2026-12-10"
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -43,10 +40,11 @@ export function ActivityPage() {
   const filters = useMemo<AuditFilters>(() => ({
     propertyId: property === ALL ? null : property,
     category: category === ALL ? null : (category as AuditCategory),
+    actor: actor === ALL ? null : (actor as AuditActor),
     from,
     to,
-  }), [property, category, from, to]);
-  const anyFilter = property !== ALL || category !== ALL || from !== '' || to !== '';
+  }), [property, category, actor, from, to]);
+  const anyFilter = property !== ALL || category !== ALL || actor !== ALL || from !== '' || to !== '';
 
   // A new filter starts again from the newest page
   useEffect(() => {
@@ -87,6 +85,7 @@ export function ActivityPage() {
   function clearFilters() {
     setProperty(ALL);
     setCategory(ALL);
+    setActor(ALL);
     setFrom('');
     setTo('');
   }
@@ -95,7 +94,7 @@ export function ActivityPage() {
     <Box sx={{ maxWidth: 900 }}>
       <Typography variant="h1">Activity</Typography>
       <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-        Changes made by admins, newest first. Only ESW super admins see this page.
+        Changes made by admins and residents, newest first. Only ESW super admins see this page.
       </Typography>
 
       {/* Locked while more is loading, so the next page can't land under different filters */}
@@ -109,6 +108,12 @@ export function ActivityPage() {
                    disabled={loadingMore} sx={{ minWidth: 170 }}>
           <MenuItem value={ALL}>All changes</MenuItem>
           {CATEGORIES.map((c) => <MenuItem key={c.value} value={c.value}>{c.label}</MenuItem>)}
+        </TextField>
+        <TextField select size="small" label="Who" value={actor} onChange={(e) => setActor(e.target.value)}
+                   disabled={loadingMore} sx={{ minWidth: 150 }}>
+          <MenuItem value={ALL}>Everyone</MenuItem>
+          <MenuItem value="ADMINS">Admins</MenuItem>
+          <MenuItem value="RESIDENTS">Residents</MenuItem>
         </TextField>
         {/* type="date" opens the phone's or browser's own calendar. min / max grey out days that would make an empty range */}
         <TextField type="date" size="small" label="From" value={from} onChange={(e) => setFrom(e.target.value)}
@@ -134,7 +139,7 @@ export function ActivityPage() {
               <Typography variant="body2" color="text.secondary">
                 {[
                   entry.occurredAt ? formatDateTime(entry.occurredAt) : null,
-                  `${entry.actorEmail} (${ROLE_LABEL[entry.actorRole ?? ''] ?? entry.actorRole})`,
+                  entry.actorRole ? `${entry.actorEmail} (${ROLE_LABELS[entry.actorRole]})` : entry.actorEmail,
                   // The property is only worth showing when the list mixes several
                   filters.propertyId ? null : entry.propertyId ? propertyNames.get(entry.propertyId) ?? 'Unknown property' : 'No property',
                 ].filter(Boolean).join(' · ')}
