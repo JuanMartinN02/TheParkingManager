@@ -37,6 +37,11 @@ export function moveOut(propertyId: string, apartmentId: string): Promise<MoveOu
   return api.post<MoveOutResult>(`${base(propertyId)}/${apartmentId}/move-out`);
 }
 
+// One apartment. Residents use it for their own unit: they can't read the property's apartment list
+export function getApartment(propertyId: string, apartmentId: string): Promise<Apartment> {
+  return api.get<Apartment>(`${base(propertyId)}/${apartmentId}`);
+}
+
 // Super admins only, and the backend refuses any unit that was ever used
 export function deleteApartment(propertyId: string, apartmentId: string): Promise<void> {
   return api.delete<void>(`${base(propertyId)}/${apartmentId}`);

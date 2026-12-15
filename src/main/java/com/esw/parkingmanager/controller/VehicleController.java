@@ -7,6 +7,7 @@ import com.esw.parkingmanager.service.VehicleService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import com.esw.parkingmanager.model.AppUser;
 
 import java.util.List;
 import java.util.UUID;
@@ -29,9 +30,8 @@ public class VehicleController {
     @ResponseStatus(HttpStatus.CREATED)
     public VehicleResponse create(@PathVariable UUID propertyId, @PathVariable UUID apartmentId,
                                   @Valid @RequestBody VehicleRequest request) {
-        access.checkApartment(propertyId, apartmentId, VEHICLE_EDITORS);
-        return VehicleResponse.from(vehicleService.create(propertyId, apartmentId, request.toEntity()));
-    }
+        AppUser creator = access.checkApartment(propertyId, apartmentId, VEHICLE_EDITORS);
+        return VehicleResponse.from(vehicleService.create(propertyId, apartmentId, request.toEntityFor(creator.getRole())));
 
     @GetMapping
     public List<VehicleResponse> list(@PathVariable UUID propertyId, @PathVariable UUID apartmentId) {

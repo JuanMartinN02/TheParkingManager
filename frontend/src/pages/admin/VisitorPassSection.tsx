@@ -9,15 +9,18 @@ import { VisitorPassFormDialog } from './VisitorPassFormDialog';
 
 type Props = {
   propertyId: string;
-  apartment: ApartmentOverview;
+  // Only what this section reads, so the resident's own apartment (a different type) fits too
+  apartment: Pick<ApartmentOverview, 'id' | 'unitNumber' | 'maxVisitorPasses' | 'status'>;
   // Only active ones: the API leaves out expired and cancelled passes
   passes: VisitorPass[];
   onChanged: () => void;
+  // Residents can't edit the apartment, so the limit hints point them elsewhere
+  forResident?: boolean;
 };
 
 type OpenDialog = { kind: 'create' } | { kind: 'cancel'; pass: VisitorPass } | null;
 
-export function VisitorPassSection({ propertyId, apartment, passes, onChanged }: Props) {
+export function VisitorPassSection({ propertyId, apartment, passes, onChanged, forResident = false }: Props) {
   const { property } = useProperty();
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const apartmentId = apartment.id!;
@@ -56,12 +59,12 @@ export function VisitorPassSection({ propertyId, apartment, passes, onChanged }:
         </Button>
         {max === 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-            This unit allows no visitor passes. Edit the apartment to allow some.
+            {forResident ? 'Your unit allows no visitor passes.' : 'This unit allows no visitor passes. Edit the apartment to allow some.'}
           </Typography>
         )}
         {max > 0 && passes.length >= max && (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-            At its limit. Cancel a pass or edit the apartment to allow more.
+            {forResident ? 'At your limit. Cancel a pass to create a new one.' : 'At its limit. Cancel a pass or edit the apartment to allow more.'}
           </Typography>
         )}
       </Box>

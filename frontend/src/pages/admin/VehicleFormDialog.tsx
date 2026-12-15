@@ -6,12 +6,14 @@ import { ActionDialog } from '../../components/ActionDialog';
 
 type Props = {
   unitNumber: string;
+  // Residents don't get the field: notes are sticker details tow drivers trust, so only admins write them
+  showNotes?: boolean;
   onSave: (input: VehicleInput) => Promise<unknown>;
   onSaved: () => void;
   onClose: () => void;
 };
 
-export function VehicleFormDialog({ unitNumber, onSave, onSaved, onClose }: Props) {
+export function VehicleFormDialog({ unitNumber, showNotes = true, onSave, onSaved, onClose }: Props) {
   const [plate, setPlate] = useState('');
   const [make, setMake] = useState('');
   const [model, setModel] = useState('');
@@ -30,7 +32,7 @@ export function VehicleFormDialog({ unitNumber, onSave, onSaved, onClose }: Prop
       model,
       year: year.trim() === '' ? undefined : Number(year),
       color,
-      notes,
+      notes: showNotes ? notes : undefined,
     });
     onSaved();
   }
@@ -52,9 +54,11 @@ export function VehicleFormDialog({ unitNumber, onSave, onSaved, onClose }: Prop
           </Stack>
           <TextField label="Color" value={color} onChange={(e) => setColor(e.target.value)}
                      error={!!errors.color} helperText={errors.color} />
-          <TextField label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)}
-                     placeholder="Sticker type and number" error={!!errors.notes} helperText={errors.notes}
-                     slotProps={{ htmlInput: { maxLength: 200 } }} />
+          {showNotes && (
+            <TextField label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)}
+                       placeholder="Sticker type and number" error={!!errors.notes} helperText={errors.notes}
+                       slotProps={{ htmlInput: { maxLength: 200 } }} />
+          )}
         </>
       )}
     </ActionDialog>
