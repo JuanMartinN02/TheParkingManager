@@ -38,9 +38,7 @@ export function PropertyFormDialog({ property, onSave, onSaved, onClose }: Props
       name,
       visitorSpotCapacity: values.visitorSpotCapacity!,
       permitSpotCapacity: values.permitSpotCapacity!,
-      visitorPassDurationHours: values.visitorPassDurationHours!,
-      // Not on the form yet (map upload is v1.1), but an edit must not wipe it
-      mapPdfUrl: property?.mapPdfUrl,
+      visitorPassDurationHours: values.visitorPassDurationHours!
     }));
   }
 

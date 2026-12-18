@@ -25,6 +25,8 @@ type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 type RequestOptions = {
   body?: unknown;
   form?: URLSearchParams;
+  // A file upload. No Content-Type here: the browser writes it, with the boundary between the parts
+  multipart?: FormData;
   // At login a 401 means "wrong password", not "session expired"
   isLogin?: boolean;
 };
@@ -61,7 +63,9 @@ export async function request<T>(method: Method, path: string, options: RequestO
   // Spring rejects any POST/PUT/DELETE without this header, login included
   if (method !== 'GET') headers['X-CSRF-TOKEN'] = await getCsrfToken();
 
-  if (options.form) {
+  if (options.multipart) {
+    payload = options.multipart;
+  } else if (options.form) {
     headers['Content-Type'] = 'application/x-www-form-urlencoded';
     payload = options.form;
   } else if (options.body !== undefined) {
@@ -119,4 +123,5 @@ export const api = {
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, { body }),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, { body }),
   delete: <T>(path: string) => request<T>('DELETE', path),
+  upload: <T>(path: string, data: FormData) => request<T>('PUT', path, { multipart: data }),
 };

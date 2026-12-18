@@ -6,6 +6,7 @@ import {
   addVehicle, getApartment, listAuthorizations, listVehicles, listVisitorPasses, removeVehicle,
   type Apartment, type Authorization, type Vehicle, type VisitorPass,
 } from '../../api/apartments';
+import { mapUrl } from '../../api/properties';
 import { useProperty } from '../../auth/PropertyContext';
 import { useSession } from '../../auth/SessionContext';
 import { ActionDialog } from '../../components/ActionDialog';
@@ -55,6 +56,7 @@ export function ResidentHomePage() {
   if (!loaded) return <CircularProgress sx={{ display: 'block', mx: 'auto', mt: 6 }} />;
 
   const { apartment, vehicles, authorizations, passes } = loaded;
+  const map = property ? mapUrl(property) : null;
   const unit = apartment.unitNumber ?? '';
   const maxVehicles = apartment.maxVehicles ?? 0;
   const atCarLimit = vehicles.length >= maxVehicles;
@@ -70,6 +72,8 @@ export function ResidentHomePage() {
       <Box>
         <Typography variant="h1">Unit {unit}</Typography>
         <Typography color="text.secondary" sx={{ mt: 0.5 }}>{property?.name}</Typography>
+        {/* Opens the image alone: the phone's pinch-zoom works there, and residents can show visitors where to park */}
+        {map && <Button variant="outlined" href={map} target="_blank" rel="noopener" sx={{ mt: 1.5 }}>Property map</Button>}
       </Box>
 
       <Section title="Your cars" note={`${vehicles.length} of ${maxVehicles} allowed`}>

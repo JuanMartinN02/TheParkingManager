@@ -8,6 +8,8 @@ import java.util.stream.Collectors;
 public enum AuditAction {
     PROPERTY_CREATED(AuditCategory.PROPERTIES),
     PROPERTY_UPDATED(AuditCategory.PROPERTIES),
+    MAP_UPLOADED(AuditCategory.PROPERTIES),
+    MAP_REMOVED(AuditCategory.PROPERTIES),
     APARTMENT_CREATED(AuditCategory.APARTMENTS),
     APARTMENTS_PASTED(AuditCategory.APARTMENTS),
     APARTMENT_UPDATED(AuditCategory.APARTMENTS),

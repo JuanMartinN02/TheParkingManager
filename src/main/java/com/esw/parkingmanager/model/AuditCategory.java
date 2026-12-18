@@ -1,6 +1,6 @@
 package com.esw.parkingmanager.model;
 
-// The groups the Activity screen filters by: plain words for admins instead of 23 action names
+// The groups the Activity screen filters by: plain words for admins instead of every action name
 public enum AuditCategory {
     PROPERTIES,
     APARTMENTS,
