@@ -10,14 +10,20 @@ import { ThemeToggle } from './ThemeToggle';
 
 const placeNameStyle = { fontFamily: fonts.display, fontWeight: 600, fontSize: 19, lineHeight: 1.1 };
 
-// A link shows up only once its screen exists. Operators and residents have one screen each, so no links
+// A link shows up only once its screen exists. Residents have one screen, so no links
 const ADMIN_LINKS = [
   { to: '/admin/apartments', label: 'Apartments', superAdminOnly: false },
   { to: '/admin/spots', label: 'Spots', superAdminOnly: false },
   { to: '/lookup', label: 'Plate check', superAdminOnly: false },
+  { to: '/map', label: 'Map', superAdminOnly: false },
   { to: '/admin/properties', label: 'Properties', superAdminOnly: true },
   { to: '/admin/users', label: 'Users', superAdminOnly: true },
   { to: '/admin/activity', label: 'Activity', superAdminOnly: true },
+];
+
+const OPERATOR_LINKS = [
+  { to: '/lookup', label: 'Plate check' },
+  { to: '/map', label: 'Map' },
 ];
 
 // NavLink adds the "active" class on the current page
@@ -34,8 +40,12 @@ export function AppShell() {
 
   // Only people who work on several properties get a picker
   const canPick = properties.length > 1;
-  const isAdmin = me?.role === 'SUPER_ADMIN' || me?.role === 'PROPERTY_ADMIN';
-  const links = isAdmin ? ADMIN_LINKS.filter((link) => !link.superAdminOnly || me?.role === 'SUPER_ADMIN') : [];
+  const role = me?.role;
+  const links = role === 'TOWING_OPERATOR'
+    ? OPERATOR_LINKS
+    : role === 'SUPER_ADMIN' || role === 'PROPERTY_ADMIN'
+      ? ADMIN_LINKS.filter((link) => !link.superAdminOnly || role === 'SUPER_ADMIN')
+      : [];
   const nav = links.map((link) => (
     <Button key={link.to} component={NavLink} to={link.to} sx={navLinkStyle}>{link.label}</Button>
   ));

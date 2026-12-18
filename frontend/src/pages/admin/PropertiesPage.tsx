@@ -2,14 +2,21 @@ import { useMemo, useState } from 'react';
 import {
   Alert, Box, Button, CircularProgress, Snackbar, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography,
 } from '@mui/material';
-import { createProperty, updateProperty, type Property } from '../../api/properties';
+import { createProperty, removeMap, updateProperty, type Property } from '../../api/properties';
 import { useProperty } from '../../auth/PropertyContext';
+import { ActionDialog } from '../../components/ActionDialog';
 import { FormError } from '../../components/FormError';
+import { formatDateTime } from '../../format';
 import { naturalOrder } from './apartmentRows';
 import { PropertyFormDialog } from './PropertyFormDialog';
+import { PropertyMapDialog } from './PropertyMapDialog';
 
-// "new" = the add dialog, a property = its edit dialog
-type DialogState = 'new' | Property | null;
+type DialogState =
+  | { kind: 'new' }
+  | { kind: 'edit'; property: Property }
+  | { kind: 'map'; property: Property }
+  | { kind: 'removeMap'; property: Property }
+  | null;
 
 // Super admins only. Uses the same list as the property picker, so a saved change shows up in both
 export function PropertiesPage() {
@@ -23,17 +30,17 @@ export function PropertiesPage() {
   if (loading && properties.length === 0) return <CircularProgress sx={{ display: 'block', mx: 'auto', mt: 6 }} />;
   if (error) return <FormError message={error} />;
 
-  function saved(property: Property, verb: string) {
+  function done(message: string) {
     setDialog(null);
     reloadProperties();
-    setNotice(`${property.name} ${verb}.`);
+    setNotice(message);
   }
 
   return (
-    <Box sx={{ maxWidth: 900 }}>
+    <Box sx={{ maxWidth: 1000 }}>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
         <Typography variant="h1">Properties</Typography>
-        <Button variant="contained" onClick={() => setDialog('new')}>Add property</Button>
+        <Button variant="contained" onClick={() => setDialog({ kind: 'new' })}>Add property</Button>
       </Stack>
       <Typography color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
         {properties.length} {properties.length === 1 ? 'property' : 'properties'}. Pick one in the bar to manage its apartments and spots.
@@ -49,6 +56,7 @@ export function PropertiesPage() {
               <TableCell align="right">Visitor spots</TableCell>
               <TableCell align="right">Permit spots</TableCell>
               <TableCell align="right">Visitor pass</TableCell>
+              <TableCell>Map</TableCell>
               <TableCell />
             </TableRow>
           </TableHead>
@@ -59,8 +67,12 @@ export function PropertiesPage() {
                 <TableCell align="right">{property.visitorSpotCapacity}</TableCell>
                 <TableCell align="right">{property.permitSpotCapacity}</TableCell>
                 <TableCell align="right">{property.visitorPassDurationHours} h</TableCell>
-                <TableCell align="right">
-                  <Button size="small" onClick={() => setDialog(property)}>Edit</Button>
+                <TableCell sx={{ color: property.mapUploadedAt ? undefined : 'text.secondary' }}>
+                  {property.mapUploadedAt ? formatDateTime(property.mapUploadedAt) : 'None'}
+                </TableCell>
+                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                  <Button size="small" onClick={() => setDialog({ kind: 'map', property })}>Map</Button>
+                  <Button size="small" onClick={() => setDialog({ kind: 'edit', property })}>Edit</Button>
                 </TableCell>
               </TableRow>
             ))}
@@ -68,14 +80,31 @@ export function PropertiesPage() {
         </Table>
       )}
 
-      {dialog === 'new' && (
+      {dialog?.kind === 'new' && (
         <PropertyFormDialog onSave={createProperty} onClose={() => setDialog(null)}
-                            onSaved={(property) => saved(property, 'created')} />
+                            onSaved={(property) => done(`${property.name} created.`)} />
       )}
 
-      {dialog && dialog !== 'new' && (
-        <PropertyFormDialog property={dialog} onSave={(input) => updateProperty(dialog.id!, input)} onClose={() => setDialog(null)}
-                            onSaved={(property) => saved(property, 'saved')} />
+      {dialog?.kind === 'edit' && (
+        <PropertyFormDialog property={dialog.property} onSave={(input) => updateProperty(dialog.property.id!, input)}
+                            onClose={() => setDialog(null)} onSaved={(property) => done(`${property.name} saved.`)} />
+      )}
+
+      {dialog?.kind === 'map' && (
+        <PropertyMapDialog property={dialog.property} onClose={() => setDialog(null)}
+                           onRemove={() => setDialog({ kind: 'removeMap', property: dialog.property })}
+                           onSaved={(property) => done(`Map of ${property.name} uploaded.`)} />
+      )}
+
+      {dialog?.kind === 'removeMap' && (
+        <ActionDialog title={`Remove the map of ${dialog.property.name}?`} submitLabel="Remove map" destructive
+                      onClose={() => setDialog(null)}
+                      onSubmit={async () => {
+                        await removeMap(dialog.property.id!);
+                        done(`Map of ${dialog.property.name} removed.`);
+                      }}>
+          <Typography>Drivers, admins and residents won't see a map for this property until a new one is uploaded.</Typography>
+        </ActionDialog>
       )}
 
       <Snackbar open={notice !== null} autoHideDuration={6000} onClose={() => setNotice(null)}
