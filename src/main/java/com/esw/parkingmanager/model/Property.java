@@ -2,6 +2,7 @@ package com.esw.parkingmanager.model;
 
 import jakarta.persistence.*;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -23,7 +24,8 @@ public class Property {
     @Column(nullable = false)
     private Integer visitorPassDurationHours;
 
-    private String mapPdfUrl;
+    // When the current map was uploaded, null = no map. The image itself is in PropertyMap, so loading a property never loads it
+    private Instant mapUploadedAt;
 
     public Property() {
     }
@@ -54,12 +56,11 @@ public class Property {
         this.visitorPassDurationHours = visitorPassDurationHours;
     }
 
-    public String getMapPdfUrl() {
-        return mapPdfUrl;
+    public Instant getMapUploadedAt() {
+        return mapUploadedAt;
     }
 
-    public void setMapPdfUrl(String mapPdfUrl) {
-        this.mapPdfUrl = mapPdfUrl;
+    public void setMapUploadedAt(Instant mapUploadedAt) {
+        this.mapUploadedAt = mapUploadedAt;
     }
 }
-

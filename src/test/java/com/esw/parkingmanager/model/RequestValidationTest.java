@@ -77,7 +77,7 @@ class RequestValidationTest {
 
     @Test
     void propertyPassDurationMustBePositive() {
-        PropertyRequest request = new PropertyRequest("Prop A", 10, 20, 0, null);
+        PropertyRequest request = new PropertyRequest("Prop A", 10, 20, 0);
         assertThat(invalidFields(validator.validate(request))).containsExactly("visitorPassDurationHours");
     }
 
