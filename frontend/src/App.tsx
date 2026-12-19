@@ -31,6 +31,7 @@ export default function App() {
       <Route element={<RequireSession><PropertyProvider><AppShell /></PropertyProvider></RequireSession>}>
         <Route path="/lookup" element={<RequireRole roles={['SUPER_ADMIN', 'PROPERTY_ADMIN', 'TOWING_OPERATOR']}><LookupPage /></RequireRole>} />
         <Route path="/map" element={<RequireRole roles={['SUPER_ADMIN', 'PROPERTY_ADMIN', 'TOWING_OPERATOR']}><MapPage /></RequireRole>} />
+        <Route path="/map" element={<RequireRole roles={['SUPER_ADMIN', 'PROPERTY_ADMIN', 'TOWING_OPERATOR', 'RESIDENT']}><MapPage /></RequireRole>} />
         <Route path="/admin/apartments" element={<RequireRole roles={['SUPER_ADMIN', 'PROPERTY_ADMIN']}><ApartmentsPage /></RequireRole>} />
         <Route path="/admin/spots" element={<RequireRole roles={['SUPER_ADMIN', 'PROPERTY_ADMIN']}><SpotsPage /></RequireRole>} />
         <Route path="/admin/properties" element={<RequireRole roles={['SUPER_ADMIN']}><PropertiesPage /></RequireRole>} />

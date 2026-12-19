@@ -72,8 +72,8 @@ export function ResidentHomePage() {
       <Box>
         <Typography variant="h1">Unit {unit}</Typography>
         <Typography color="text.secondary" sx={{ mt: 0.5 }}>{property?.name}</Typography>
-        {/* Opens the image alone: the phone's pinch-zoom works there, and residents can show visitors where to park */}
-        {map && <Button variant="outlined" href={map} target="_blank" rel="noopener" sx={{ mt: 1.5 }}>Property map</Button>}
+        {/* Residents use it to find visitor parking, or to show a visitor where to park */}
+        {map && <Button variant="outlined" onClick={() => navigate('/map')} sx={{ mt: 1.5 }}>Property map</Button>}
       </Box>
 
       <Section title="Your cars" note={`${vehicles.length} of ${maxVehicles} allowed`}>
