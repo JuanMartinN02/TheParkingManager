@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/properties/{id}/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMap"];
+        put: operations["uploadMap"];
+        post?: never;
+        delete: operations["removeMap"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users": {
         parameters: {
             query?: never;
@@ -548,7 +564,6 @@ export interface components {
             permitSpotCapacity: number;
             /** Format: int32 */
             visitorPassDurationHours: number;
-            mapPdfUrl?: string;
         };
         PropertyResponse: {
             /** Format: uuid */
@@ -560,7 +575,8 @@ export interface components {
             permitSpotCapacity?: number;
             /** Format: int32 */
             visitorPassDurationHours?: number;
-            mapPdfUrl?: string;
+            /** Format: date-time */
+            mapUploadedAt?: string;
         };
         CreateUserRequest: {
             /** Format: email */
@@ -765,7 +781,7 @@ export interface components {
             /** Format: uuid */
             propertyId?: string;
             /** @enum {string} */
-            action?: "PROPERTY_CREATED" | "PROPERTY_UPDATED" | "APARTMENT_CREATED" | "APARTMENTS_PASTED" | "APARTMENT_UPDATED" | "APARTMENT_MOVED_OUT" | "APARTMENT_MOVED_IN" | "APARTMENT_DELETED" | "VEHICLE_ADDED" | "VEHICLE_REMOVED" | "PARKING_GIVEN" | "PARKING_RENEWED" | "PARKING_REMOVED" | "SPOT_CREATED" | "SPOTS_PASTED" | "SPOT_DELETED" | "VISITOR_PASS_CREATED" | "VISITOR_PASS_CANCELLED" | "ACCOUNT_CREATED" | "RESIDENTS_PASTED" | "ACCOUNT_DEACTIVATED" | "ACCOUNT_REACTIVATED" | "CREDENTIALS_SENT";
+            action?: "PROPERTY_CREATED" | "PROPERTY_UPDATED" | "MAP_UPLOADED" | "MAP_REMOVED" | "APARTMENT_CREATED" | "APARTMENTS_PASTED" | "APARTMENT_UPDATED" | "APARTMENT_MOVED_OUT" | "APARTMENT_MOVED_IN" | "APARTMENT_DELETED" | "VEHICLE_ADDED" | "VEHICLE_REMOVED" | "PARKING_GIVEN" | "PARKING_RENEWED" | "PARKING_REMOVED" | "SPOT_CREATED" | "SPOTS_PASTED" | "SPOT_DELETED" | "VISITOR_PASS_CREATED" | "VISITOR_PASS_CANCELLED" | "ACCOUNT_CREATED" | "RESIDENTS_PASTED" | "ACCOUNT_DEACTIVATED" | "ACCOUNT_REACTIVATED" | "CREDENTIALS_SENT";
             summary?: string;
         };
         AuditPageResponse: {
@@ -971,6 +987,77 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["PropertyResponse"];
                 };
+            };
+        };
+    };
+    getMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    uploadMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PropertyResponse"];
+                };
+            };
+        };
+    };
+    removeMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
