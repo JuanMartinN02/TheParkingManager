@@ -32,6 +32,7 @@ public class VehicleController {
                                   @Valid @RequestBody VehicleRequest request) {
         AppUser creator = access.checkApartment(propertyId, apartmentId, VEHICLE_EDITORS);
         return VehicleResponse.from(vehicleService.create(propertyId, apartmentId, request.toEntityFor(creator.getRole())));
+    }
 
     @GetMapping
     public List<VehicleResponse> list(@PathVariable UUID propertyId, @PathVariable UUID apartmentId) {
