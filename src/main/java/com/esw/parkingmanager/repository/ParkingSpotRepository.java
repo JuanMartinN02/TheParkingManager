@@ -28,4 +28,8 @@ public interface ParkingSpotRepository extends JpaRepository<ParkingSpot, UUID> 
     List<String> findExistingLabels(@Param("propertyId") UUID propertyId,
                                     @Param("labels") Collection<String> labels);
 
+    // Spots per property, all properties in one query. A property with no spots has no row
+    @Query("SELECT new com.esw.parkingmanager.repository.CountPerProperty(s.property.id, COUNT(s)) FROM ParkingSpot s GROUP BY s.property.id")
+    List<CountPerProperty> countPerProperty();
+
 }

@@ -19,6 +19,7 @@ type ModeColors = {
   text: string;
   muted: string;
   focus: string;
+  blueText: string;
   okText: string;
   stopText: string;
   hazardText: string;
@@ -33,6 +34,8 @@ const dark: ModeColors = {
   muted: '#B8B4B6',
   // ESW blue is too dark to see on the night background, so focus uses a lighter blue
   focus: '#9DB0FF',
+  // Same problem for blue text buttons (Cancel, Choose image): ESW blue on the night background is about 2:1
+  blueText: '#9DB0FF',
   // ok and stop are too dark to read as text on the night background (about 3:1 and 2.3:1)
   okText: '#6FD39A',
   stopText: '#FF7A7A',
@@ -47,6 +50,7 @@ const light: ModeColors = {
   text: '#1F1E20',
   muted: '#5E5A5D',
   focus: '#0B2BD9',
+  blueText: '#0B2BD9',
   okText: '#18703E',
   stopText: '#C40009',
   // Amber text on a light background is unreadable (under 2:1), so it turns brown
@@ -64,6 +68,7 @@ export const tokens = {
   text: 'var(--pm-text)',
   muted: 'var(--pm-muted)',
   focus: 'var(--pm-focus)',
+  blueText: 'var(--pm-blueText)',
   okText: 'var(--pm-okText)',
   stopText: 'var(--pm-stopText)',
   hazardText: 'var(--pm-hazardText)',
@@ -122,7 +127,21 @@ export const theme = createTheme({
     },
     MuiButton: {
       defaultProps: { disableElevation: true },
-      styleOverrides: { root: { padding: '10px 18px' } },
+      styleOverrides: {
+        root: {
+          padding: '10px 18px',
+          // Text and outlined buttons write their color ON the background, so they use the readable text colors.
+          // Filled buttons keep ESW blue and stop red: their text is white on the color
+          variants: [
+            { props: { variant: 'text', color: 'primary' }, style: { color: tokens.blueText } },
+            { props: { variant: 'outlined', color: 'primary' }, style: { color: tokens.blueText, borderColor: tokens.blueText } },
+            { props: { variant: 'text', color: 'error' }, style: { color: tokens.stopText } },
+            { props: { variant: 'outlined', color: 'error' }, style: { color: tokens.stopText, borderColor: tokens.stopText } },
+          ],
+          // The colors above must not beat the grey of a disabled button
+          '&.Mui-disabled': { color: 'var(--mui-palette-action-disabled)', borderColor: 'var(--mui-palette-action-disabledBackground)' },
+        },
+      },
     },
     MuiPaper: {
       defaultProps: { elevation: 0 },

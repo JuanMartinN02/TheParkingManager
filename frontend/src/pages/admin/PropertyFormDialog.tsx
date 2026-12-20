@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Stack, TextField } from '@mui/material';
+import { TextField } from '@mui/material';
 import { ApiError } from '../../api/client';
 import type { Property, PropertyInput } from '../../api/properties';
 import { ActionDialog } from '../../components/ActionDialog';
@@ -20,13 +20,11 @@ function toNumber(value: string): number | null {
 export function PropertyFormDialog({ property, onSave, onSaved, onClose }: Props) {
   const [name, setName] = useState(property?.name ?? '');
   const [visitorSpots, setVisitorSpots] = useState(String(property?.visitorSpotCapacity ?? ''));
-  const [permitSpots, setPermitSpots] = useState(String(property?.permitSpotCapacity ?? ''));
   const [passHours, setPassHours] = useState(String(property?.visitorPassDurationHours ?? 24));
 
   async function submit() {
     const values = {
       visitorSpotCapacity: toNumber(visitorSpots),
-      permitSpotCapacity: toNumber(permitSpots),
       visitorPassDurationHours: toNumber(passHours),
     };
     // The API needs numbers here, so empty boxes are stopped before sending
@@ -37,8 +35,7 @@ export function PropertyFormDialog({ property, onSave, onSaved, onClose }: Props
     onSaved(await onSave({
       name,
       visitorSpotCapacity: values.visitorSpotCapacity!,
-      permitSpotCapacity: values.permitSpotCapacity!,
-      visitorPassDurationHours: values.visitorPassDurationHours!
+      visitorPassDurationHours: values.visitorPassDurationHours!,
     }));
   }
 
@@ -49,14 +46,11 @@ export function PropertyFormDialog({ property, onSave, onSaved, onClose }: Props
         <>
           <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} required autoFocus
                      error={!!errors.name} helperText={errors.name} />
-          <Stack direction="row" spacing={2}>
-            <TextField label="Visitor spots" type="number" value={visitorSpots} onChange={(e) => setVisitorSpots(e.target.value)}
-                       required slotProps={{ htmlInput: { min: 0 } }}
-                       error={!!errors.visitorSpotCapacity} helperText={errors.visitorSpotCapacity} />
-            <TextField label="Permit spots" type="number" value={permitSpots} onChange={(e) => setPermitSpots(e.target.value)}
-                       required slotProps={{ htmlInput: { min: 0 } }}
-                       error={!!errors.permitSpotCapacity} helperText={errors.permitSpotCapacity} />
-          </Stack>
+          {/* Reserved spots aren't typed here: they're counted from the Spots screen */}
+          <TextField label="Visitor spots" type="number" value={visitorSpots} onChange={(e) => setVisitorSpots(e.target.value)}
+                     required slotProps={{ htmlInput: { min: 0 } }}
+                     error={!!errors.visitorSpotCapacity}
+                     helperText={errors.visitorSpotCapacity ?? 'Spots marked for visitors at the property'} />
           <TextField label="Visitor pass length (hours)" type="number" value={passHours} onChange={(e) => setPassHours(e.target.value)}
                      required slotProps={{ htmlInput: { min: 1 } }}
                      error={!!errors.visitorPassDurationHours}

@@ -6,7 +6,16 @@ import type { ResidentRowInput } from '../../api/users';
 import { ActionDialog } from '../../components/ActionDialog';
 import { parsePastedRows } from '../../paste';
 import { MAX_RESIDENTS, previewResidents, serverRowErrors } from './bulkRows';
+import { PasteGuide, type GuideColumn } from './PasteGuide';
 import { PastePreview, type PreviewLine } from './PastePreview';
+
+// Same order as the columns are read in previewResidents
+const COLUMNS: GuideColumn[] = [
+  { name: 'Unit', rule: 'Required. Must already exist in this property', example: '301' },
+  { name: 'Name', rule: 'Required', example: 'Ana Lopez' },
+  { name: 'Email', rule: 'Required. One account per email: their sign-in details go here', example: 'ana@example.com' },
+  { name: 'Phone', rule: 'Optional. 10 digits, any format', example: '(713) 555-0141' },
+];
 
 type Props = {
   apartmentsByUnit: Map<string, ApartmentOverview>;
@@ -50,9 +59,9 @@ export function PasteResidentsDialog({ apartmentsByUnit, onSave, onSaved, onClos
 
         return (
           <>
+            <PasteGuide columns={COLUMNS} templateFile="residents-template.csv" />
             <TextField label="Rows from your spreadsheet" value={text} onChange={(e) => setText(e.target.value)}
-                       multiline minRows={4} maxRows={8} autoFocus placeholder={'301    Ana Lopez    ana@example.com    (713) 555-0141'}
-                       helperText="Copy the columns Unit, Name, Email and Phone from Excel or Google Sheets. Phone can be empty." />
+                       multiline minRows={4} maxRows={8} autoFocus placeholder={'301    Ana Lopez    ana@example.com    (713) 555-0141'} />
             {lines.length > 0 && <PastePreview headers={['Unit', 'Name', 'Email', 'Phone']} lines={lines} />}
             {tooMany && (
               <Typography variant="body2" color="error">That's more than {MAX_RESIDENTS}. Paste them in smaller batches.</Typography>

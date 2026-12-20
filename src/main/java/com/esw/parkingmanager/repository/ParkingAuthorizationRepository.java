@@ -70,6 +70,16 @@ public interface ParkingAuthorizationRepository extends JpaRepository<ParkingAut
     List<ParkingAuthorization> findActiveForProperty(@Param("propertyId") UUID propertyId,
                                                      @Param("today") LocalDate today);
 
+    // Spots held today, per property. DISTINCT: a spot counts once even if a race ever gave it two holders
+    @Query("""
+            SELECT new com.esw.parkingmanager.repository.CountPerProperty(a.property.id, COUNT(DISTINCT a.spot.id))
+            FROM ParkingAuthorization a
+            WHERE a.spot IS NOT NULL
+              AND (a.validUntil IS NULL OR a.validUntil >= :today)
+            GROUP BY a.property.id
+            """)
+    List<CountPerProperty> countAssignedSpotsPerProperty(@Param("today") LocalDate today);
+
     // For deleting an apartment: has it ever been used?
     boolean existsByApartmentId(UUID apartmentId);
 
