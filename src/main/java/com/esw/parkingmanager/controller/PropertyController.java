@@ -2,8 +2,10 @@ package com.esw.parkingmanager.controller;
 
 import com.esw.parkingmanager.dto.PropertyRequest;
 import com.esw.parkingmanager.dto.PropertyResponse;
+import com.esw.parkingmanager.dto.PropertySpotCounts;
 import com.esw.parkingmanager.model.PropertyMap;
 import com.esw.parkingmanager.security.AccessGuard;
+import com.esw.parkingmanager.service.ParkingSpotService;
 import com.esw.parkingmanager.service.PropertyService;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
@@ -25,10 +27,12 @@ import static com.esw.parkingmanager.security.RoleGroups.*;
 public class PropertyController {
 
     private final PropertyService propertyService;
+    private final ParkingSpotService parkingSpotService;
     private final AccessGuard access;
 
-    public PropertyController(PropertyService propertyService, AccessGuard access) {
+    public PropertyController(PropertyService propertyService, ParkingSpotService parkingSpotService, AccessGuard access) {
         this.propertyService = propertyService;
+        this.parkingSpotService = parkingSpotService;
         this.access = access;
     }
 
@@ -45,6 +49,13 @@ public class PropertyController {
         return propertyService.list().stream()
                 .map(PropertyResponse::from)
                 .toList();
+    }
+
+    // "/spot-counts" isn't a UUID, so Spring sends it here and not to /{id}
+    @GetMapping("/spot-counts")
+    public List<PropertySpotCounts> spotCounts() {
+        access.checkRole(SUPER_ADMIN_ONLY);
+        return parkingSpotService.countsPerProperty();
     }
 
     @GetMapping("/{id}")

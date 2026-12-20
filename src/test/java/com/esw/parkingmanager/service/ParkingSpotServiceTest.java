@@ -1,9 +1,11 @@
 package com.esw.parkingmanager.service;
 
+import com.esw.parkingmanager.dto.PropertySpotCounts;
 import com.esw.parkingmanager.dto.SpotOverview;
 import com.esw.parkingmanager.model.Apartment;
 import com.esw.parkingmanager.model.ParkingAuthorization;
 import com.esw.parkingmanager.model.ParkingSpot;
+import com.esw.parkingmanager.repository.CountPerProperty;
 import com.esw.parkingmanager.repository.ParkingAuthorizationRepository;
 import com.esw.parkingmanager.repository.ParkingSpotRepository;
 import com.esw.parkingmanager.repository.PropertyRepository;
@@ -69,6 +71,22 @@ class ParkingSpotServiceTest {
         // B2 has no holder: free
         assertThat(overview.get(1).apartmentId()).isNull();
         assertThat(overview.get(1).unitNumber()).isNull();
+    }
+
+    @Test
+    void countsGiveEveryPropertyItsSpotsAndHowManyAreHeld() {
+        UUID propertyB = UUID.randomUUID();
+        when(authorizationRepository.countAssignedSpotsPerProperty(TODAY))
+                .thenReturn(List.of(new CountPerProperty(PROPERTY_A, 9L)));
+        when(parkingSpotRepository.countPerProperty())
+                .thenReturn(List.of(new CountPerProperty(PROPERTY_A, 12L), new CountPerProperty(propertyB, 5L)));
+
+        List<PropertySpotCounts> counts = service.countsPerProperty();
+
+        assertThat(counts).containsExactly(
+                new PropertySpotCounts(PROPERTY_A, 12, 9),
+                // No spot held at B: it has no assigned row, so 0, not missing
+                new PropertySpotCounts(propertyB, 5, 0));
     }
 
     private ParkingSpot spot(String label) {

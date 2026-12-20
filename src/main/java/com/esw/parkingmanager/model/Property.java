@@ -19,9 +19,6 @@ public class Property {
     private Integer visitorSpotCapacity;
 
     @Column(nullable = false)
-    private Integer permitSpotCapacity;
-
-    @Column(nullable = false)
     private Integer visitorPassDurationHours;
 
     // When the current map was uploaded, null = no map. The image itself is in PropertyMap, so loading a property never loads it
@@ -39,14 +36,6 @@ public class Property {
     public Integer getVisitorSpotCapacity() { return visitorSpotCapacity; }
 
     public void setVisitorSpotCapacity(Integer visitorSpotCapacity) { this.visitorSpotCapacity = visitorSpotCapacity; }
-
-    public Integer getPermitSpotCapacity() {
-        return permitSpotCapacity;
-    }
-
-    public void setPermitSpotCapacity(Integer permitSpotCapacity) {
-        this.permitSpotCapacity = permitSpotCapacity;
-    }
 
     public Integer getVisitorPassDurationHours() {
         return visitorPassDurationHours;

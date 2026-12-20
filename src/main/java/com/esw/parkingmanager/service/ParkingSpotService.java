@@ -9,7 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import com.esw.parkingmanager.dto.PropertySpotCounts;
 import com.esw.parkingmanager.dto.SpotOverview;
+import com.esw.parkingmanager.repository.CountPerProperty;
 import com.esw.parkingmanager.model.ParkingAuthorization;
 import java.util.stream.Collectors;
 
@@ -124,6 +126,19 @@ public class ParkingSpotService {
         // A free spot isn't in the map, so it gets null: no holder
         return parkingSpotRepository.findByPropertyId(propertyId).stream()
                 .map(spot -> SpotOverview.from(spot, holders.get(spot.getId())))
+                .toList();
+    }
+
+    // For the Properties screen: each property's spots and how many are held today, 2 queries for all of them
+    @Transactional(readOnly = true)
+    public List<PropertySpotCounts> countsPerProperty() {
+        LocalDate today = LocalDate.now(clock);
+        Map<UUID, Long> assigned = authorizationRepository.countAssignedSpotsPerProperty(today).stream()
+                .collect(Collectors.toMap(CountPerProperty::propertyId, CountPerProperty::count));
+
+        return parkingSpotRepository.countPerProperty().stream()
+                .map(spots -> new PropertySpotCounts(spots.propertyId(), spots.count(),
+                        assigned.getOrDefault(spots.propertyId(), 0L)))
                 .toList();
     }
 

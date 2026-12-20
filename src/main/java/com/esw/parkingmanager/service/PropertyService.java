@@ -65,14 +65,12 @@ public class PropertyService {
         List<String> edits = new ArrayList<>();
         addEdit(edits, "name", property.getName(), changes.getName());
         addEdit(edits, "visitor spots", property.getVisitorSpotCapacity(), changes.getVisitorSpotCapacity());
-        addEdit(edits, "permit spots", property.getPermitSpotCapacity(), changes.getPermitSpotCapacity());
         addEdit(edits, "visitor pass hours", property.getVisitorPassDurationHours(), changes.getVisitorPassDurationHours());
         auditLog.record(AuditAction.PROPERTY_UPDATED, propertyId, "Edited the property " + property.getName() + ": "
                 + (edits.isEmpty() ? "nothing changed" : String.join(", ", edits)));
 
         property.setName(changes.getName());
         property.setVisitorSpotCapacity(changes.getVisitorSpotCapacity());
-        property.setPermitSpotCapacity(changes.getPermitSpotCapacity());
         property.setVisitorPassDurationHours(changes.getVisitorPassDurationHours());
         return propertyRepository.save(property);
     }
