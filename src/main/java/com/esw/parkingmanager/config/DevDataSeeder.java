@@ -85,7 +85,7 @@ public class DevDataSeeder implements ApplicationRunner {
         LocalDate today = LocalDate.now(clock);
 
         // ---------- Westpark: one apartment per plate check verdict ----------
-        Property westpark = propertyRepository.save(new PropertyRequest("Westpark Apartments", 20, 40, 24).toEntity());
+        Property westpark = propertyRepository.save(new PropertyRequest("Westpark Apartments", 20, 24).toEntity());
         UUID wp = westpark.getId();
         List<ParkingSpot> spots = parkingSpotService.createBulk(wp, List.of("B1", "B2", "B7", "B8"));
 
@@ -123,7 +123,7 @@ public class DevDataSeeder implements ApplicationRunner {
         apartmentService.moveOut(wp, apt303.getId());
 
         // ---------- Bayou Lofts: proves a plate only counts in its own property ----------
-        Property bayou = propertyRepository.save(new PropertyRequest("Bayou Lofts", 10, 20, 12).toEntity());
+        Property bayou = propertyRepository.save(new PropertyRequest("Bayou Lofts", 10, 12).toEntity());
         Apartment apt1A = apartmentService.create(bayou.getId(), new ApartmentRequest("1A", 2, 2).toEntity());
         vehicleService.create(bayou.getId(), apt1A.getId(), new VehicleRequest("GHT-5531", "Jeep", "Wrangler", 2018, "Red", null).toEntity());
         authorizationService.create(bayou.getId(), apt1A.getId(), new CreateAuthorizationRequest(null, null));
