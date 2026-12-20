@@ -13,6 +13,13 @@ export function getProperty(id: string): Promise<Property> {
 
 export type PropertyInput = components['schemas']['PropertyRequest'];
 
+export type SpotCounts = components['schemas']['PropertySpotCounts'];
+
+// Super admins only: spots and spots held today, for every property at once
+export function listSpotCounts(): Promise<SpotCounts[]> {
+  return api.get<SpotCounts[]>('/properties/spot-counts');
+}
+
 export function createProperty(input: PropertyInput): Promise<Property> {
   return api.post<Property>('/properties', input);
 }

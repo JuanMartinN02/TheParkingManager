@@ -5,7 +5,15 @@ import type { ApartmentInput } from '../../api/apartments';
 import { ActionDialog } from '../../components/ActionDialog';
 import { parsePastedRows } from '../../paste';
 import { MAX_APARTMENTS, previewApartments, serverRowErrors } from './bulkRows';
+import { PasteGuide, type GuideColumn } from './PasteGuide';
 import { PastePreview, type PreviewLine } from './PastePreview';
+
+// Same order as the columns are read in previewApartments
+const COLUMNS: GuideColumn[] = [
+  { name: 'Unit', rule: 'Required. As written on the door', example: '301' },
+  { name: 'Cars allowed', rule: 'Whole number. Empty = 1', example: '2' },
+  { name: 'Visitor passes allowed', rule: 'Whole number. Empty = 1', example: '1' },
+];
 
 type Props = {
   existingUnits: Set<string>;
@@ -55,9 +63,9 @@ export function PasteApartmentsDialog({ existingUnits, onSave, onSaved, onClose 
 
         return (
           <>
+            <PasteGuide columns={COLUMNS} templateFile="apartments-template.csv" />
             <TextField label="Rows from your spreadsheet" value={text} onChange={(e) => setText(e.target.value)}
-                       multiline minRows={4} maxRows={8} autoFocus placeholder={'301    2    1\n302    1    1'}
-                       helperText="Copy the columns Unit, Cars allowed and Visitor passes allowed from Excel or Google Sheets. Empty limits become 1." />
+                       multiline minRows={4} maxRows={8} autoFocus placeholder={'301    2    1\n302    1    1'} />
             {lines.length > 0 && <PastePreview headers={['Unit', 'Cars', 'Visitors']} lines={lines} />}
             {skipped > 0 && (
               <Typography variant="body2" color="text.secondary">{skipped} already exist and won't be changed.</Typography>
